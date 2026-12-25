@@ -22,13 +22,19 @@ def _fresh(folder: Path) -> None:
         shutil.rmtree(folder)
 
 
-def run_pipeline(estate_path, out_dir, use_llm: bool = False, generated_at: str = "") -> PipelineResult:
+def run_pipeline(
+    estate_path, out_dir, use_llm: bool = False, generated_at: str = "", on_stage=None
+) -> PipelineResult:
+    """on_stage, if given, is called with 'terraform' and then 'report' just before each part starts."""
+    stage = on_stage or (lambda name: None)
     estate = load_estate(estate_path)
     scan, resources, dependencies = estate["scan"], estate["resources"], estate["dependencies"]
 
+    stage("terraform")
     current = generate_layers(scan["region"], resources, dependencies)
     proposed = generate_layers(scan["region"], resources, dependencies, fix=True)
 
+    stage("report")
     report = build_report(
         scan,
         resources,

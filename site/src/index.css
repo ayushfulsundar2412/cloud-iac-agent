@@ -37,13 +37,22 @@
   --color-stamp: #ff665b; /* high risk */
   --color-pass: #4fd18b; /* passed check */
 
+  /* Web app palette (calm and dense). Brand colours above stay for the public site. */
+  --color-app-bg: #0e1621;
+  --color-app-panel: #151f2e;
+  --color-app-raised: #1c2a3d;
+  --color-app-border: #2a3a50;
+  --color-app-text: #e6edf5;
+  --color-app-muted: #9fb0c4;
+  --color-app-accent: #5aa9ff;
+
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
 html {
-  background: var(--color-prussian);
-  color: var(--color-paper);
+  background: var(--color-app-bg);
+  color: var(--color-app-text);
   font-family: var(--font-mono);
   font-size: 16px;
   -webkit-font-smoothing: antialiased;
@@ -51,20 +60,6 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-}
-
-/* A fine technical grid: 16px minor lines, 80px major lines. */
-.blueprint-grid {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(143, 184, 222, 0.16) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(143, 184, 222, 0.16) 1px, transparent 1px),
-    linear-gradient(rgba(143, 184, 222, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(143, 184, 222, 0.06) 1px, transparent 1px);
-  background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
 }
 
 /* Visible keyboard focus on everything. */
@@ -76,21 +71,6 @@ body {
 ::selection {
   background: var(--color-amber);
   color: var(--color-prussian);
-}
-
-/* Line numbers for CodePane and DiffView without making them selectable text. */
-.code-lines {
-  counter-reset: line;
-}
-.code-lines > .code-line::before {
-  counter-increment: line;
-  content: counter(line);
-  display: inline-block;
-  width: 3ch;
-  margin-right: 1.5ch;
-  text-align: right;
-  color: rgba(143, 184, 222, 0.6);
-  user-select: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

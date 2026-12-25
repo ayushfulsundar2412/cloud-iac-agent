@@ -19,7 +19,14 @@ import logging
 from app import cache
 
 from fastapi import Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+
+from app.api_v1 import ApiError, error_response, router as api_v1_router
+from app.public_api import router as public_router
+from app.scan_results import router as scan_results_router
+from app.scan_store import replace_findings
 
 logging.basicConfig(
     level=logging.INFO,
@@ -28,6 +35,22 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title="Cloud IaC Agent")
+app.include_router(api_v1_router)
+app.include_router(scan_results_router)
+app.include_router(public_router)
+
+
+@app.exception_handler(ApiError)
+async def api_error_handler(request: Request, exc: ApiError):
+    return error_response(exc.status, exc.code, exc.message, exc.fields)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    if not request.url.path.startswith("/api/v1"):
+        return await request_validation_exception_handler(request, exc)  # old routes keep FastAPI's shape
+    fields = {".".join(str(p) for p in e["loc"][1:]) or "request": e["msg"] for e in exc.errors()}
+    return error_response(422, "validation_error", "The request was not valid.", fields)
 
 SCAN_COLS = "id, account_id, region, status, started_at"
 RESOURCE_COLS = (
@@ -54,7 +77,8 @@ def health(conn: Connection = Depends(get_conn)):
 def create_scan(scan: ScanCreate, conn: Connection = Depends(get_conn)):
     row = conn.execute(
         text(
-            "INSERT INTO scans (account_id, region) VALUES (:acc, :reg) "
+            "INSERT INTO scans (account_id, region, status, started_at) "
+            "VALUES (:acc, :reg, 'running', now()) "
             f"RETURNING {SCAN_COLS}"
         ),
         {"acc": scan.account_id, "reg": scan.region},
@@ -236,6 +260,8 @@ def get_creation_order(scan_id: int, conn: Connection = Depends(get_conn)):
 @app.exception_handler(Exception)
 async def unhandled_error(request: Request, exc: Exception):
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+    if request.url.path.startswith("/api/v1"):
+        return error_response(500, "internal_error", "Something went wrong on our side.")
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 @app.get("/scans/{scan_id}/resources/{resource_id}/impact")
@@ -301,27 +327,7 @@ def analyze_scan(scan_id: int, conn: Connection = Depends(get_conn)):
     found = evaluate([dict(r) for r in rows])
 
     # replace the previous analysis, in the same transaction
-    conn.execute(text("DELETE FROM findings WHERE scan_id = :sid"), {"sid": scan_id})
-    if found:
-        conn.execute(
-            text(
-                "INSERT INTO findings "
-                "(scan_id, resource_id, rule_id, severity, category, title, detail) "
-                "VALUES (:sid, :rid, :rule, :sev, :cat, :title, CAST(:detail AS JSONB))"
-            ),
-            [
-                {
-                    "sid": scan_id,
-                    "rid": f.resource_id,
-                    "rule": f.rule_id,
-                    "sev": f.severity,
-                    "cat": f.category,
-                    "title": f.title,
-                    "detail": json.dumps(f.detail),
-                }
-                for f in found
-            ],
-        )
+    replace_findings(conn, scan_id, found)
     logger.info("scan %s analysed: %s findings", scan_id, len(found))
     return {
         "scan_id": scan_id,

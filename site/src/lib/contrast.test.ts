@@ -28,3 +28,16 @@ describe("palette contrast (WCAG AA for text is 4.5)", () => {
     }
   }
 });
+
+describe("app palette contrast (text 4.5, borders and focus 3)", () => {
+  for (const bg of ["app-bg", "app-panel", "app-raised"]) {
+    for (const fg of ["app-text", "app-muted", "app-accent"]) {
+      it(`${fg} on ${bg}`, () => {
+        expect(ratio(color(fg), color(bg))).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  }
+  it("accent focus ring is visible on the page background", () => {
+    expect(ratio(color("app-accent"), color("app-bg"))).toBeGreaterThanOrEqual(3);
+  });
+});

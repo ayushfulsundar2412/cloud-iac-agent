@@ -16,7 +16,7 @@ class ScanOut(BaseModel):
     account_id: str
     region: str
     status: str
-    started_at: datetime
+    started_at: datetime | None = None  # empty while a scan is still queued
 
 
 class ResourceCreate(BaseModel):
