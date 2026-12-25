@@ -10,3 +10,6 @@ build/
 Claude.md
 .Claude
 docs/
+
+site/node_modules/
+site/dist/

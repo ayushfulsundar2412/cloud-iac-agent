@@ -1,0 +1,20 @@
+{
+  "data_source": "sample",
+  "generated_at": "2026-12-23T02:42:39Z",
+  "git_commit": "803128a33c539903daff77ca89c74b95ff137940",
+  "report_generated_at": "2026-12-22 23:04 UTC",
+  "files": [
+    "estate.json",
+    "report.json",
+    "terraform/GAPS.txt",
+    "terraform/current/APPLY_ORDER.md",
+    "terraform/current/billing/main.tf",
+    "terraform/current/shared/main.tf",
+    "terraform/current/website/main.tf",
+    "terraform/fixes.diff",
+    "terraform/proposed/APPLY_ORDER.md",
+    "terraform/proposed/billing/main.tf",
+    "terraform/proposed/shared/main.tf",
+    "terraform/proposed/website/main.tf"
+  ]
+}

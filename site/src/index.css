@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+/* Fonts are served from public/fonts. Both are SIL Open Font License 1.1 (licence files sit beside them). */
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/fonts/BarlowCondensed-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/fonts/BarlowCondensed-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* Direction A, "Cyanotype". Colour has meaning:
+   line = structure, amber = warning, stamp = high risk only, pass = passed checks only. */
+@theme {
+  --color-prussian: #0b2545; /* page */
+  --color-sheet: #0f3057; /* sheet */
+  --color-line: #8fb8de; /* lines, grid, secondary text */
+  --color-paper: #eaf2fa; /* main text */
+  --color-amber: #ffb347; /* warning */
+  --color-stamp: #ff665b; /* high risk */
+  --color-pass: #4fd18b; /* passed check */
+
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+html {
+  background: var(--color-prussian);
+  color: var(--color-paper);
+  font-family: var(--font-mono);
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+/* A fine technical grid: 16px minor lines, 80px major lines. */
+.blueprint-grid {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(143, 184, 222, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(143, 184, 222, 0.16) 1px, transparent 1px),
+    linear-gradient(rgba(143, 184, 222, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(143, 184, 222, 0.06) 1px, transparent 1px);
+  background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+}
+
+/* Visible keyboard focus on everything. */
+:focus-visible {
+  outline: 2px solid var(--color-paper);
+  outline-offset: 3px;
+}
+
+::selection {
+  background: var(--color-amber);
+  color: var(--color-prussian);
+}
+
+/* Line numbers for CodePane and DiffView without making them selectable text. */
+.code-lines {
+  counter-reset: line;
+}
+.code-lines > .code-line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 3ch;
+  margin-right: 1.5ch;
+  text-align: right;
+  color: rgba(143, 184, 222, 0.6);
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

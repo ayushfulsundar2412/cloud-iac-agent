@@ -1,0 +1,62 @@
+--- current/billing/main.tf
++++ proposed/billing/main.tf
+@@ -37,6 +37,11 @@
+   instance_type = "t3.medium"
+   vpc_security_group_ids = [data.aws_security_group.admin_access.id, aws_security_group.billing_db_access.id]
+ 
++  # Proposed fix: require the newer metadata service (IMDSv2)
++  metadata_options {
++    http_tokens = "required"
++  }
++
+   tags = {
+     Name = "billing-api"
+   }
+--- current/shared/main.tf
++++ proposed/shared/main.tf
+@@ -12,15 +12,26 @@
+   region = "us-east-1"
+ }
+ 
++variable "admin_cidr" {
++  type        = string
++  description = "Address range allowed to use SSH and remote desktop, such as the office or VPN range"
++
++  validation {
++    condition     = can(cidrhost(var.admin_cidr, 0)) && var.admin_cidr != "0.0.0.0/0"
++    error_message = "Use a specific address range such as 203.0.113.0/24, not the whole internet."
++  }
++}
++
+ resource "aws_security_group" "admin_access" {
+   name = "admin-access"
+   description = "Admin access"
+ 
+   ingress {
++    # Proposed fix: this rule was open to the whole internet
+     from_port   = 22
+     to_port     = 22
+     protocol    = "tcp"
+-    cidr_blocks = ["0.0.0.0/0"]
++    cidr_blocks = [var.admin_cidr]
+   }
+ 
+   ingress {
+--- current/website/main.tf
++++ proposed/website/main.tf
+@@ -44,6 +44,15 @@
+   id = "acme-customer-uploads"
+ }
+ 
++resource "aws_s3_bucket_public_access_block" "acme_customer_uploads" {
++  # Proposed fix: block all public access to this bucket
++  bucket                  = aws_s3_bucket.acme_customer_uploads.id
++  block_public_acls       = true
++  block_public_policy     = true
++  ignore_public_acls      = true
++  restrict_public_buckets = true
++}
++
+ resource "aws_security_group" "legacy_sg" {
+   name = "legacy-sg"
+ }

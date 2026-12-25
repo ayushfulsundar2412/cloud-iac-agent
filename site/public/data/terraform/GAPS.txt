@@ -1,0 +1,7 @@
+resource 3: type 'elastic_ip' is not supported yet
+resource 4: type 'vpc' is not supported yet
+resource 14: type 'ebs_volume' is not supported yet
+resource 13: instance skipped, missing ami
+resource 6: type 'rds_instance' is not supported yet
+resource 8: type 'ebs_volume' is not supported yet
+resource 9: type 'ebs_snapshot' is not supported yet
