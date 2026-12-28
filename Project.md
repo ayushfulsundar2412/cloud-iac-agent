@@ -2,7 +2,10 @@
 
 > An AI agent that scans an existing cloud account, generates Terraform for it, flags cost and security issues, and requires human review before anything is committed.
 
-**Status:** Planning / Week 1 (foundations). Problem statement being validated with industry practitioners.
+**Status (updated 2026-12-25):** Built and running on invented sample data: findings engine (12 rules), cost/risk report,
+Terraform generation for three resource types, a React web app and API with a scan queue. The real AWS scanner is NOT built.
+See `CLAUDE.md` (how the code is laid out) and `docs/product-plan.md` (web product plan). The roadmap table below is the
+original plan, not a record of what was done.
 
 ---
 
@@ -28,8 +31,8 @@ Scan -> Map -> Generate Terraform -> Validate -> Cost/Risk Report -> Pull Reques
 |---|---|
 | Scan | Reads existing cloud resources (read-only) |
 | Map | Builds an understanding of resources and their dependencies |
-| Generate | LLM produces Terraform (HCL) for each resource |
-| Validate | Runs `terraform validate` / `plan` to check the output is correct |
+| Generate | Fixed code templates write the Terraform (HCL). The LLM does not write Terraform: missing data becomes a reported gap, never an invented value |
+| Validate | Runs `tofu init -backend=false` then `tofu validate` on each folder. `plan` and `apply` are never run without asking a person |
 | Report | Flags cost waste and security risks |
 | Review | Opens a pull request; a human approves before anything is merged |
 
@@ -38,7 +41,7 @@ Scan -> Map -> Generate Terraform -> Validate -> Cost/Risk Report -> Pull Reques
 ## 3. Scope (v1)
 
 - **Cloud:** AWS only
-- **Resource types:** S3, EC2, security groups, (stretch: RDS)
+- **Resource types:** S3, EC2, security groups have Terraform templates. RDS, EBS, snapshots, Elastic IPs and VPCs are checked by rules but have no template yet (reported as gaps)
 - **Access:** read-only; the agent never changes the real account
 - **Data:** mock AWS-style JSON first, then a sandbox account
 - **Out of scope for v1:** multi-cloud, auto-apply, very large estates
