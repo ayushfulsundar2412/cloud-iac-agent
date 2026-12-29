@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type ApiProblem } from "../lib/api";
 import { PATHS } from "../lib/paths";
 import { HERO, PROOF_POINTS } from "../lib/publicContent";
-import { usd, type Report } from "../lib/report";
+import { savingsHeadline, type Report } from "../lib/report";
 import { ButtonLink, SampleLabel, useTitle } from "./ui";
 
 type Sample = { status: "loading" } | { status: "error"; problem: ApiProblem } | { status: "ready"; report: Report };
@@ -32,8 +32,7 @@ function SampleCard() {
         <>
           <p className="mt-4 font-mono text-sm text-paper">
             {sample.report.summary.resources_checked} resources <span className="text-line">|</span> {sample.report.summary.findings} findings{" "}
-            <span className="text-line">|</span> {sample.report.summary.savings.includes_upper_bounds ? "up to " : ""}
-            {usd(sample.report.summary.savings.total_usd)}/month
+            <span className="text-line">|</span> {savingsHeadline(sample.report.summary.savings)}
           </p>
           <p className="mt-2 text-xs text-line">Estimated, one region (us-east-1). Worked out from the invented sample estate, not a real account.</p>
         </>
