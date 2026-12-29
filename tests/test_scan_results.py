@@ -1,5 +1,6 @@
 """Read routes for a finished scan: report, Terraform files, zip. Needs Postgres like every test."""
 import io
+import json
 import zipfile
 
 import pytest
@@ -149,3 +150,11 @@ def test_a_succeeded_scan_whose_files_were_removed_says_so(client, done_scan, ou
     (output_dir / str(done_scan) / "report.json").unlink()
     r = client.get(f"/api/v1/scans/{done_scan}/report")
     assert r.status_code == 404 and r.json()["error"]["code"] == "files_gone"
+
+
+def test_a_large_report_can_still_be_read(client, done_scan, output_dir):
+    report = output_dir / str(done_scan) / "report.json"
+    body = json.loads(report.read_text(encoding="utf-8"))
+    body["padding"] = "x" * 3_000_000  # a big estate makes a report well over 1 MB
+    report.write_text(json.dumps(body), encoding="utf-8")
+    assert client.get(f"/api/v1/scans/{done_scan}/report").status_code == 200

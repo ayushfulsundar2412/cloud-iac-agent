@@ -89,3 +89,35 @@ def test_an_oversized_file_is_rejected(tmp_path, monkeypatch):
     monkeypatch.setattr("app.estate.MAX_FILE_BYTES", 10)
     with pytest.raises(EstateError, match="too large"):
         load_estate(path)
+
+@pytest.mark.parametrize(
+    "mutate, expected",
+    [
+        (lambda d: d.update(dependencies=5), "dependencies must be a list"),
+        (lambda d: d["resources"][1].update(config={"inbound": "22"}), "inbound must be a list"),
+        (lambda d: d["resources"][1].update(config={"inbound": ["22"]}), "inbound[0] must be an object"),
+        (lambda d: d["resources"][0].update(config={"size_gb": float("inf")}), "number that is not finite"),
+        (lambda d: d["resources"][0].update(config={"age_days": float("nan")}), "number that is not finite"),
+        (lambda d: d["resources"][0].update(name="a\x00b"), "character that cannot be stored"),
+        (lambda d: d["resources"][0].update(config={"note": "\ud800"}), "character that cannot be stored"),
+    ],
+)
+def test_values_that_would_crash_later_are_rejected(mutate, expected):
+    data = base()
+    mutate(data)
+    with pytest.raises(EstateError) as excinfo:
+        parse_estate(data)
+    assert expected in str(excinfo.value)
+
+
+def test_an_inbound_setting_of_null_means_unknown():
+    data = base()
+    data["resources"][1]["config"] = {"inbound": None}
+    assert "inbound" not in parse_estate(data)["resources"][1]["config"]
+
+
+def test_the_size_check_can_be_left_out_for_our_own_copy(tmp_path, monkeypatch):
+    path = tmp_path / "big.json"
+    path.write_text(json.dumps(base()), encoding="utf-8")
+    monkeypatch.setattr("app.estate.MAX_FILE_BYTES", 10)
+    assert len(load_estate(path, check_size=False)["resources"]) == 2

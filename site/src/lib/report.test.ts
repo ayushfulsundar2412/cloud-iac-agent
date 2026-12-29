@@ -166,3 +166,15 @@ describe("api client for results", () => {
     expect(seen).toBe("/api/v1/scans/7/terraform/files?path=current%2Fshared%2Fmain.tf");
   });
 });
+
+describe("resources without a name", () => {
+  const unnamed = { id: 2, aws_id: "sg-1", type: "security_group", name: null, app: "shared" };
+  it("shows the AWS id for a finding with no name", () => {
+    expect(parseFinding(rawFinding({ resource: unnamed }))?.resource.name).toBe("sg-1");
+  });
+  it("accepts a partly checked resource with no name", () => {
+    const report = rawReport();
+    report.coverage.partly_checked = [{ id: 15, name: null as unknown as string, type: "security_group", missing: ["inbound"] }];
+    expect(parseReport(report)?.coverage.partly_checked[0]?.name).toBe("resource 15");
+  });
+});

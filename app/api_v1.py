@@ -17,7 +17,7 @@ from app.database import engine
 from app.estate import MAX_FILE_BYTES, EstateError, load_estate, parse_estate
 from app.generation import generate_layers
 from app.jobs import QueueUnavailable, enqueue_scan
-from app.ordering import LayerCycleError
+from app.ordering import CycleError, LayerCycleError
 from app.scan_runner import MSG_NOT_QUEUED, SAMPLE_ESTATE, fail_scan
 
 logger = logging.getLogger(__name__)
@@ -90,7 +90,7 @@ def _scan_dict(conn, row) -> dict:
 
 MAX_STORED_UPLOADS = 500
 ERROR_MESSAGE_LIMIT = 300
-FIELD_PATH = re.compile(r"^'?((?:scan|resources|dependencies)(?:\[\d+\])?(?:\.[a-z_]+)*)'?\s+(.*)$", re.DOTALL)
+FIELD_PATH = re.compile(r"^'?((?:scan|resources|dependencies)(?:\[\d+\])?(?:\.[a-z_]+(?:\[\d+\])?)*)'?\s+(.*)$", re.DOTALL)
 
 
 def _split_estate_error(message: str) -> tuple[str, str]:
@@ -121,7 +121,7 @@ def _check_and_store_estate(raw: bytes) -> dict:
     except EstateError as exc:
         path, message = _split_estate_error(str(exc))
         raise _invalid_estate(path, message)
-    except (ValueError, LayerCycleError) as exc:
+    except (ValueError, CycleError, LayerCycleError) as exc:
         raise _invalid_estate("resources", str(exc)[:ERROR_MESSAGE_LIMIT])
 
     layers = [layer["layer"] for layer in layered.plan["apply_order"]]

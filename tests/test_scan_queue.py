@@ -266,7 +266,7 @@ def test_a_scan_cancelled_midway_stays_cancelled(output_dir, monkeypatch):
 
 
 def test_a_database_hiccup_requeues_the_scan_and_lets_the_queue_retry(output_dir, monkeypatch):
-    def hiccup(path):
+    def hiccup(path, check_size=True):
         raise OperationalError("SELECT 1", {}, Exception("connection lost"))
 
     monkeypatch.setattr(scan_runner, "load_estate", hiccup)

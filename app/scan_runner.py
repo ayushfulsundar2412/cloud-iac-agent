@@ -192,7 +192,8 @@ def run_scan(scan_id: int) -> str:
             return "failed"
 
         _set_progress(scan_id, STAGE_LOAD)
-        estate = load_estate(path)
+        check_size = source_kind != "upload"  # an upload was size checked when it arrived
+        estate = load_estate(path, check_size)
 
         _set_progress(scan_id, STAGE_SAVE)
         rows = _save_resources(scan_id, estate)
@@ -210,6 +211,7 @@ def run_scan(scan_id: int) -> str:
             scan_output_dir(scan_id),
             generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
             on_stage=on_stage,
+            check_size=check_size,
         )
 
         with engine.begin() as conn:
