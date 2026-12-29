@@ -159,3 +159,12 @@ def test_the_prompt_never_contains_the_resource_name():
     backend = Scripted([GOOD])
     llm_explanation(finding, res(1, "security_group", SSH, name="SECRET-NAME"), backend=backend)
     assert "SECRET-NAME" not in backend.calls[0]
+
+def test_only_a_stopped_server_needs_a_stop_time():
+    base = {"metadata_http_tokens": "required", "public_ip": False}
+    resources = [
+        {"id": 1, "resource_type": "ec2_instance", "config": {**base, "state": "running"}},
+        {"id": 2, "resource_type": "ec2_instance", "config": {**base, "state": "stopped"}},
+    ]
+    partly = build_report(SCAN, resources)["coverage"]["partly_checked"]
+    assert [(p["id"], p["missing"]) for p in partly] == [(2, ["stopped_days"])]

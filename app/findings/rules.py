@@ -1,3 +1,5 @@
+import os
+
 from app.findings.engine import rule
 
 WORLD = {"0.0.0.0/0", "::/0"}  #The whole internet {ipv4 add., ipv6 add.}
@@ -10,6 +12,7 @@ DATABASE_PORTS = {
     27017: "MongoDB",
 }  #Same for common databases ports
 SNAPSHOT_MAX_AGE_DAYS = 90  # a policy choice, not an AWS rule. Can change it later on based on need
+STOPPED_MAX_DAYS = 30  # the same default as Security Hub control EC2.4
 
 #Keeps only the rules that are open to the whole internet
 def _world_rules(config: dict) -> list:
@@ -114,8 +117,34 @@ def rds_unencrypted(config):
 @rule("ec2-imdsv1", "medium", "risk", ("ec2_instance",),
       "Server still allows the older metadata service (IMDSv1)")
 def ec2_imdsv1(config):
+    if config.get("metadata_http_endpoint") == "disabled":  # no metadata service, nothing to abuse
+        return None
     if config.get("metadata_http_tokens") == "optional":
         return {"metadata_http_tokens": "optional"}
+    return None
+
+
+@rule("ec2-public-ip", "medium", "risk", ("ec2_instance",),
+      "Server has a public internet address")
+def ec2_public_ip(config):
+    if config.get("public_ip") is True:
+        return {"public_ip": True}
+    return None
+
+
+def stopped_limit() -> int:
+    """The days a server may stay stopped. EC2_STOPPED_MAX_DAYS can lower it, for testing on a
+    sandbox that is destroyed long before 30 days. Anything but a whole number is ignored."""
+    value = os.environ.get("EC2_STOPPED_MAX_DAYS", "")
+    return int(value) if value.isascii() and value.isdigit() else STOPPED_MAX_DAYS
+
+
+@rule("ec2-stopped-long", "low", "cost", ("ec2_instance",),
+      "Server has been stopped for a long time")
+def ec2_stopped_long(config):
+    days, limit = config.get("stopped_days"), stopped_limit()
+    if config.get("state") == "stopped" and type(days) is int and days >= limit:
+        return {"stopped_days": days, "limit_days": limit}
     return None
 
 

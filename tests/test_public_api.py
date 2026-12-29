@@ -29,7 +29,7 @@ def stored() -> list:
 
 def test_rules_lists_every_registered_rule_with_words(client):
     items = client.get("/api/v1/rules").json()["items"]
-    assert {i["rule_id"] for i in items} == set(RULES) and len(items) == 12
+    assert {i["rule_id"] for i in items} == set(RULES) and len(items) == 14
     for i in items:
         assert i["why"] and i["fix"] and i["title"] and i["applies_to"]
         assert i["why"] == KNOWLEDGE[i["rule_id"]]["why"]

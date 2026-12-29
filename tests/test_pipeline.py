@@ -46,8 +46,10 @@ def test_the_numbers_match_the_sample_estate(run):
 
 def test_coverage_names_what_could_not_be_checked(run):
     coverage = run.report["coverage"]
-    assert coverage["fully_checked"] == 13
-    assert [p["name"] for p in coverage["partly_checked"]] == ["legacy-sg"]
+    assert coverage["fully_checked"] == 10
+    # the sample does not say whether its servers are public or running
+    partly = [p["name"] for p in coverage["partly_checked"]]
+    assert partly == ["billing-api", "web-1", "web-2", "legacy-sg"]
     assert coverage["no_rules_for_type"] == {"vpc": 1}
 
 

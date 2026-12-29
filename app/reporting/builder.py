@@ -14,7 +14,7 @@ ASSESSED_KEYS = {
     "security_group": ("inbound",),
     "s3_bucket": ("public_access_block",),
     "rds_instance": ("publicly_accessible", "backup_retention_days", "storage_encrypted"),
-    "ec2_instance": ("metadata_http_tokens",),
+    "ec2_instance": ("metadata_http_tokens", "public_ip", "state"),
     "ebs_volume": ("state", "volume_type"),
     "ebs_snapshot": ("age_days",),
     "elastic_ip": ("associated",),
@@ -42,6 +42,8 @@ def _coverage(resources: list[dict]) -> dict:
             continue
         with_rules += 1
         config = r.get("config") if isinstance(r.get("config"), dict) else {}
+        if config.get("state") == "stopped" and r["resource_type"] == "ec2_instance":
+            keys += ("stopped_days",)  # only a stopped server has one
         missing = [key for key in keys if config.get(key) is None]
         if missing:
             partly.append(
@@ -205,7 +207,7 @@ def _block(number: int, item: dict) -> list[str]:
             )
         else:
             lines.append(
-                "- Estimated saving: not estimated (the size or type is missing, "
+                "- Estimated saving: not estimated (the data needed is missing, "
                 "or there is no price for this region)"
             )
     lines.append("")
