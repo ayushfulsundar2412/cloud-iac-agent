@@ -206,11 +206,14 @@ It runs the same pipeline on the sample estate and does not need a database.
 
 ## 🧪 Tests
 
-**Python (pytest).** Every test needs PostgreSQL, because `tests/conftest.py` connects to it for all tests. Set
-`TEST_DATABASE_URL`. Redis is not used in tests (the queue is faked).
+**Python (pytest).** Most tests run with nothing else installed. Tests marked `database` need PostgreSQL and
+`TEST_DATABASE_URL`, and fail (not skip) without it. Redis is not used in tests (the queue is faked).
 
 ```powershell
-python -m pytest -v
+python -m pytest -m "not database"    # no database needed
+python -m pytest -v                   # everything
+pip install -r requirements-dev.txt   # once: the linter
+ruff check .
 ```
 
 **Web (Vitest and TypeScript),** from `site/`:
@@ -223,6 +226,10 @@ npm run build
 
 > Known issue noted by the maintainer: on Windows, Vitest can fail on every file if the terminal path starts with a
 > lower-case drive letter (`c:`). Start the terminal in `C:\...` instead.
+
+**Automatic checks.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request:
+the linter, all Python tests with Postgres and Redis, the site's typecheck, tests and build, and a
+[Gitleaks](https://github.com/gitleaks/gitleaks) secret scan of the commit history. It deploys nothing.
 
 ---
 
@@ -281,7 +288,7 @@ database `DATABASE_URL` points to, so do not run it against data you care about.
 - [ ] The real AWS scanner (mapping AWS responses to estate rows) and any test on a real or sandbox account
 - [ ] Terraform templates for RDS, EBS, VPC and more; detecting existing Terraform
 - [ ] Sign-in and organisations; multiple accounts and regions; real billing or usage data
-- [ ] CI/CD and deployment
+- [ ] Deployment (checks run automatically; nothing is deployed)
 - [ ] Measured accuracy (false positives, and how often imported Terraform gives a clean `plan`)
 
 ## 📝 Notes
