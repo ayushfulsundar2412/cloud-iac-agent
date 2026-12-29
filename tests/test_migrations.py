@@ -7,6 +7,8 @@ from sqlalchemy.exc import IntegrityError
 from app.database import engine
 from tests.conftest import alembic_config
 
+pytestmark = [pytest.mark.database, pytest.mark.usefixtures("db")]
+
 HEAD = "0005"
 NEW_COLUMNS = {"progress_stage", "progress_pct", "queued_at", "finished_at", "error_message"}
 

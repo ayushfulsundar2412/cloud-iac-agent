@@ -7,6 +7,8 @@ from app.database import engine
 from app.findings.engine import RULES
 from app.reporting.knowledge import KNOWLEDGE
 
+pytestmark = [pytest.mark.database, pytest.mark.usefixtures("db")]
+
 
 @pytest.fixture(autouse=True)
 def fresh_limiter():

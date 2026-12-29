@@ -13,6 +13,8 @@ from app.estate import MAX_FILE_BYTES
 from app.main import app
 from app.scan_runner import MSG_UPLOAD_GONE, run_scan, sweep_old_uploads
 
+pytestmark = [pytest.mark.database, pytest.mark.usefixtures("db")]
+
 SAMPLE = json.loads((Path(__file__).parent.parent / "sample" / "estate.json").read_text(encoding="utf-8"))
 JSON_HEADERS = {"content-type": "application/json"}
 

@@ -23,6 +23,8 @@ from app.scan_runner import (
     sweep_stuck_scans,
 )
 
+pytestmark = [pytest.mark.database, pytest.mark.usefixtures("db")]
+
 
 # ---------- helpers ----------
 
