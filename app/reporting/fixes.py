@@ -16,6 +16,12 @@ RULE_FIX = {
         "auto",
         "Requires the newer metadata service (IMDSv2) on the instance.",
     ),
+    "ec2-public-ip": (
+        "person",
+        "Whether the server must be reachable from the internet is a decision for a person, and "
+        "changing its address can break whoever connects to it.",
+    ),
+    "ec2-stopped-long": ("person", "Deleting a server is a decision for a person."),
     "sg-db-ports-open": (
         "person",
         "Which application group should reach the database is a decision for a person.",

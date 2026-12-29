@@ -45,7 +45,7 @@ This project reads a description of such a setup and produces:
 ```mermaid
 flowchart LR
     A[Estate file<br/>JSON] --> B[Strict checks<br/>untrusted input]
-    B --> C[12 fixed rules]
+    B --> C[14 fixed rules]
     C --> D[Report<br/>risk + cost]
     B --> E[Terraform templates]
     E --> F[current/]
@@ -57,7 +57,7 @@ flowchart LR
 ```
 
 1. **Estate** – resources and how they depend on each other, validated by `app/estate.py`.
-2. **Findings** – 12 fixed rules in code. A rule fires only on an explicit bad value. A missing setting is never a
+2. **Findings** – 14 fixed rules in code. A rule fires only on an explicit bad value. A missing setting is never a
    finding; it is listed under *could not check*.
 3. **Report** – `report.md` and `report.json`: findings, estimated savings and a coverage section.
 4. **Terraform** – written from templates, never by a language model. Missing data (for example an AMI) becomes a
@@ -67,7 +67,7 @@ flowchart LR
 > The Terraform is generated before the report, because the report needs to know which resources got Terraform and
 > which gaps exist (`app/pipeline.py`).
 
-### 🔍 The 12 checks
+### 🔍 The 14 checks
 
 | Rule | Severity | Kind | Applies to |
 | --- | :---: | :---: | --- |
@@ -79,12 +79,14 @@ flowchart LR
 | `rds-no-backups` | 🟠 medium | risk | RDS instance |
 | `rds-unencrypted` | 🟠 medium | risk | RDS instance |
 | `ec2-imdsv1` | 🟠 medium | risk | EC2 instance |
+| `ec2-public-ip` | 🟠 medium | risk | EC2 instance |
 | `ebs-unattached` | 🟠 medium | cost | EBS volume |
 | `ebs-gp2` | 🔵 low | cost | EBS volume |
+| `ec2-stopped-long` | 🔵 low | cost | EC2 instance |
 | `snapshot-old` | 🔵 low | cost | EBS snapshot |
 | `eip-unassociated` | 🔵 low | cost | Elastic IP |
 
-Only the four cost rules have price estimators (`app/reporting/pricing.py`). Prices are dated in that file and exist
+Four of the five cost rules have price estimators (`app/reporting/pricing.py`); a stopped server is not estimated yet. Prices are dated in that file and exist
 for `us-east-1` only; otherwise the report says "not estimated". Snapshot figures are upper bounds ("up to"). When
 one resource has several cost findings, only the largest estimate is counted, so savings are never added twice.
 
@@ -248,7 +250,7 @@ app/
   jobs.py, worker.py  queue (Redis + RQ) and the worker process
   estate.py           strict estate file checks
   pipeline.py         estate file -> report + Terraform (used by the demo, dashboard and worker)
-  findings/           rule registry and the 12 rules
+  findings/           rule registry and the 14 rules
   generation/         Terraform: hcl.py (safe text), templates.py, generator.py, diff.py
   reporting/          report builder, written explanations, prices, fix status, optional LLM explainer
   llm_core/           pluggable model backends and validated structured output with retries

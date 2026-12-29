@@ -153,3 +153,9 @@ def test_fix_status_values():
     assert fix_status("ec2-imdsv1", 5, set())["status"] == "blocked"
     assert fix_status("sg-db-ports-open", 5, {5})["status"] == "needs a person"
     assert fix_status("rds-public", 5, {5})["status"] == "not yet supported"
+
+def test_no_metadata_fix_when_the_metadata_service_is_off():
+    resource = server("optional")
+    resource["config"]["metadata_http_endpoint"] = "disabled"
+    files = generate_layers("us-east-1", [resource], [], fix=True).files
+    assert "metadata_options" not in "".join(files.values())

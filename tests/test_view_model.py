@@ -218,7 +218,7 @@ def test_an_oversized_diff_is_rejected(out, monkeypatch):
 # coverage and notes
 def test_coverage_lines_say_what_could_not_be_checked(report):
     lines = view.coverage_lines(report)
-    assert "Fully checked: 13 resources" in lines
+    assert "Fully checked: 10 resources" in lines
     assert "Partly checked: legacy-sg is missing inbound" in lines
     assert "No rules yet for type: vpc (1)" in lines
     assert sum(line.startswith("Terraform gap:") for line in lines) == 7

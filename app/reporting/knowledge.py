@@ -32,6 +32,14 @@ KNOWLEDGE = {
         "why": "The older metadata service can be tricked by some web application bugs into revealing the server's temporary credentials.",
         "fix": "Require the newer version (IMDSv2) after checking that the software on the server supports it.",
     },
+    "ec2-public-ip": {
+        "why": "The server has its own address on the internet. Its security groups decide who can connect, but one rule that is too open would expose it directly.",
+        "fix": "If it does not need to be reached directly, run it without a public address, for example behind a load balancer. If it does, check which ports its security groups open.",
+    },
+    "ec2-stopped-long": {
+        "why": "A stopped server is not billed for running, but its disks are still billed, and a forgotten server misses updates.",
+        "fix": "Ask the owner whether it is still needed. If not, save an image or snapshot first, then terminate it.",
+    },
     "ebs-unattached": {
         "why": "A disk that is not attached to a server still bills for its full size every month.",
         "fix": "Confirm nobody needs it, take a snapshot if the data might matter, then delete the volume.",

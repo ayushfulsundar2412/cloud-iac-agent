@@ -67,6 +67,13 @@ CASES = [
     ("rds_instance", {"storage_encrypted": False}, "rds-unencrypted"),
     ("ec2_instance", {"metadata_http_tokens": "optional"}, "ec2-imdsv1"),
     ("ec2_instance", {"metadata_http_tokens": "required"}, None),
+    ("ec2_instance", {"public_ip": True}, "ec2-public-ip"),
+    ("ec2_instance", {"public_ip": False}, None),
+    ("ec2_instance", {"public_ip": "yes"}, None),
+    ("ec2_instance", {"state": "stopped", "stopped_days": 30}, "ec2-stopped-long"),
+    ("ec2_instance", {"state": "stopped", "stopped_days": 29}, None),
+    ("ec2_instance", {"state": "stopped"}, None),
+    ("ec2_instance", {"state": "running", "stopped_days": 400}, None),
     ("ebs_volume", {"state": "available"}, "ebs-unattached"),
     ("ebs_volume", {"state": "in-use"}, None),
     ("ebs_volume", {"volume_type": "gp2"}, "ebs-gp2"),
@@ -139,3 +146,14 @@ def test_every_rule_is_well_formed():
         assert meta["category"] in ("risk", "cost"), rule_id
         assert meta["applies_to"], rule_id
         assert meta["title"], rule_id
+
+# EC2: with the metadata service switched off there is nothing for IMDSv1 to answer
+def test_imdsv1_is_not_flagged_when_the_metadata_service_is_off():
+    config = {"metadata_http_tokens": "optional", "metadata_http_endpoint": "disabled"}
+    assert fired("ec2_instance", config) == []
+
+
+@pytest.mark.parametrize("value, expected", [("1", ["ec2-stopped-long"]), ("junk", []), ("-1", [])])
+def test_the_stopped_limit_can_be_lowered_for_a_sandbox(monkeypatch, value, expected):
+    monkeypatch.setenv("EC2_STOPPED_MAX_DAYS", value)
+    assert fired("ec2_instance", {"state": "stopped", "stopped_days": 2}) == expected

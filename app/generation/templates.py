@@ -100,7 +100,9 @@ def _ec2_instance(r: dict, local: str, refs: dict, fix: bool = False):
     if refs.get("security_groups"):
         ids = ", ".join(refs["security_groups"])
         lines.append(f"  vpc_security_group_ids = [{ids}]")
-    if fix and cfg.get("metadata_http_tokens") == "optional":
+    # the same condition as the ec2-imdsv1 rule, so there is never a fix without a finding
+    imds_off = cfg.get("metadata_http_endpoint") == "disabled"
+    if fix and not imds_off and cfg.get("metadata_http_tokens") == "optional":
         lines += [
             "",
             "  # Proposed fix: require the newer metadata service (IMDSv2)",

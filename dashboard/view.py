@@ -131,7 +131,7 @@ def finding_caption(item: dict) -> str:
 def estimate_lines(item: dict) -> list[str]:
     estimate = item.get("estimate")
     if not estimate:
-        return ["Estimated saving: not estimated (the size or type is missing, "
+        return ["Estimated saving: not estimated (the data needed is missing, "
                 "or there is no price for this region)"]
     bound = "up to " if estimate["upper_bound"] else ""
     return [
