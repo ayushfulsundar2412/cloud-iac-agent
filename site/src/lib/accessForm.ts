@@ -36,14 +36,15 @@ export function validateAccess(v: AccessValues): Partial<Record<keyof AccessValu
   return errors;
 }
 
-/** What is sent to the server. Trimmed, with the trap field always empty. */
-export function toRequestBody(v: AccessValues) {
+/** What is sent to the server, trimmed. `website` is the hidden trap field: a person leaves it empty,
+ *  and it is passed on as typed so the server can spot a script that filled it in. */
+export function toRequestBody(v: AccessValues, website = "") {
   return {
     name: v.name.trim(),
     email: v.email.trim(),
     company: v.company.trim(),
     role: v.role.trim(),
     message: v.message.trim(),
-    website: "",
+    website,
   };
 }

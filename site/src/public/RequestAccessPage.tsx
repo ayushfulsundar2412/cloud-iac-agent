@@ -21,12 +21,13 @@ export function RequestAccessPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    const trap = String(new FormData(e.currentTarget as HTMLFormElement).get("website") ?? "");
     const found = validateAccess(values);
     setErrors(found);
     setFailure(null);
     if (Object.keys(found).length > 0) return;
     setState("sending");
-    const result = await api.requestAccess(toRequestBody(values));
+    const result = await api.requestAccess(toRequestBody(values, trap));
     if (result.ok) {
       setState("done");
       return;

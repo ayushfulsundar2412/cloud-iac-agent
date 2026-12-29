@@ -78,6 +78,9 @@ describe("request access form checks", () => {
     expect(validateAccess({ ...ok, name: "a\u0000b" }).name).toBeTruthy();
     expect(validateAccess({ ...ok, message: "line one\nline two" })).toEqual({});
   });
+  it("passes on what a script typed into the trap field", () => {
+    expect(toRequestBody(ok, "http://spam.example").website).toBe("http://spam.example");
+  });
   it("sends trimmed text and an empty trap field, and no cloud fields", () => {
     const body = toRequestBody({ ...ok, name: "  Ada  " });
     expect(body.name).toBe("Ada");
