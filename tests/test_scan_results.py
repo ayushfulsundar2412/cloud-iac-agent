@@ -8,6 +8,8 @@ from sqlalchemy import text
 from app.database import engine
 from app.scan_runner import run_scan
 
+pytestmark = [pytest.mark.database, pytest.mark.usefixtures("db")]
+
 
 @pytest.fixture(autouse=True)
 def output_dir(tmp_path, monkeypatch):

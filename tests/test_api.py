@@ -1,3 +1,8 @@
+import pytest
+
+pytestmark = [pytest.mark.database, pytest.mark.usefixtures("db")]
+
+
 def make_scan(client, account_id="123456789012", region="us-east-1"):
     r = client.post("/scans", json={"account_id": account_id, "region": region})
     assert r.status_code == 201
