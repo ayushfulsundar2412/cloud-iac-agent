@@ -10,6 +10,8 @@ import {
   layerFile,
   layersOf,
   NO_FILTER,
+  savingsCaption,
+  savingsHeadline,
   SEVERITIES,
   sortFindings,
   usd,
@@ -104,10 +106,8 @@ export function OverviewView({ r, downloadUrl }: { r: Report; downloadUrl?: stri
       </div>
       <div className="rounded border border-app-border bg-app-panel p-4">
         <p className={LABEL}>Possible savings</p>
-        <p className="mt-1 text-lg font-bold text-app-text">
-          {r.summary.savings.includes_upper_bounds ? "Up to " : ""}
-          {usd(r.summary.savings.total_usd)} per month
-        </p>
+        <p className="mt-1 text-lg font-bold text-app-text">{savingsHeadline(r.summary.savings)}</p>
+        <p className="mt-1 text-xs text-app-muted">{savingsCaption(r.summary.savings)}</p>
         <p className="mt-1 text-xs text-app-muted">
           An estimate, not a bill. Prices exist for us-east-1 only, so other regions are not estimated. Snapshot figures are upper
           bounds. Each resource counts only its largest estimate, so nothing is added twice.

@@ -2,8 +2,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { NO_FILTER, parseFinding, type Finding } from "../lib/report";
-import { FindingPanel, FindingsTable } from "./ScanResults";
+import { NO_FILTER, parseFinding, type Finding, type Report } from "../lib/report";
+import { FindingPanel, FindingsTable, OverviewView } from "./ScanResults";
 
 const HOSTILE = "<img src=x onerror=alert(1)>";
 const finding = (): Finding =>
@@ -43,5 +43,43 @@ describe("scan results render customer text as text", () => {
     );
     expect(hidden).toContain("No findings match");
     expect(hidden).toContain("Clear filters");
+  });
+});
+
+describe("the savings total", () => {
+  const overview = (savings: Partial<Report["summary"]["savings"]>) =>
+    renderToStaticMarkup(
+      createElement(OverviewView, {
+        r: {
+          generated_at: "t",
+          region: "eu-west-1",
+          summary: {
+            resources_checked: 1,
+            findings: 1,
+            by_severity: { high: 0, medium: 1, low: 0 },
+            savings: { total_usd: 0, includes_upper_bounds: false, cost_findings: 0, estimated: 0, rows: [], ...savings },
+            fixes: { proposed: 0, blocked: 0, "needs a person": 1, "not yet supported": 0 },
+          },
+          findings: [],
+          coverage: { fully_checked: 1, partly_checked: [], no_rules_for_type: {} },
+          gaps: [],
+        },
+      }),
+    );
+
+  it("never shows a zero when nothing could be priced", () => {
+    const html = overview({ cost_findings: 2, estimated: 0 });
+    expect(html).toContain("Not estimated");
+    expect(html).not.toContain("$0.00");
+  });
+  it("says there were no cost findings instead of showing a zero", () => {
+    const html = overview({});
+    expect(html).toContain("No cost findings");
+    expect(html).not.toContain("$0.00");
+  });
+  it("says how many cost findings the total comes from", () => {
+    const html = overview({ total_usd: 20, includes_upper_bounds: true, cost_findings: 3, estimated: 2 });
+    expect(html).toContain("Up to $20.00 per month");
+    expect(html).toContain("Estimated from 2 of 3 cost findings");
   });
 });

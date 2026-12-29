@@ -41,7 +41,13 @@ export interface Report {
     resources_checked: number;
     findings: number;
     by_severity: Record<Severity, number>;
-    savings: { total_usd: number; includes_upper_bounds: boolean; rows: SavingsRow[] };
+    savings: {
+      total_usd: number;
+      includes_upper_bounds: boolean;
+      cost_findings: number;
+      estimated: number; // how many cost findings could be priced
+      rows: SavingsRow[];
+    };
     fixes: Record<FixStatus, number>;
   };
   findings: Finding[];
@@ -120,6 +126,7 @@ export function parseReport(v: unknown): Report | null {
   if (!sev.every(isInt) || !fixes.every(isInt) || !isInt(s.resources_checked) || !isInt(s.findings)) return null;
   const sv = s.savings;
   if (!isNum(sv.total_usd) || typeof sv.includes_upper_bounds !== "boolean" || !Array.isArray(sv.rows)) return null;
+  if (!isInt(sv.cost_findings) || !isInt(sv.estimated)) return null;
   const rows: SavingsRow[] = [];
   for (const row of sv.rows) {
     if (!isObject(row) || !isStr(row.resource) || !isStr(row.title) || !isNum(row.monthly_usd) || typeof row.upper_bound !== "boolean") return null;
@@ -151,7 +158,13 @@ export function parseReport(v: unknown): Report | null {
       resources_checked: s.resources_checked,
       findings: s.findings,
       by_severity: { high: sev[0], medium: sev[1], low: sev[2] } as Record<Severity, number>,
-      savings: { total_usd: sv.total_usd, includes_upper_bounds: sv.includes_upper_bounds, rows },
+      savings: {
+        total_usd: sv.total_usd,
+        includes_upper_bounds: sv.includes_upper_bounds,
+        cost_findings: sv.cost_findings,
+        estimated: sv.estimated,
+        rows,
+      },
       fixes: Object.fromEntries(FIX_STATUSES.map((k, i) => [k, fixes[i]])) as Record<FixStatus, number>,
     },
     findings,
@@ -195,6 +208,20 @@ export function parseTerraformFile(v: unknown): TerraformFile | null {
 
 export function usd(n: number): string {
   return `$${n.toFixed(2)}`;
+}
+
+/** The total, in words. A zero is never shown when nothing was found or nothing could be priced. */
+export function savingsHeadline(s: Report["summary"]["savings"]): string {
+  if (s.cost_findings === 0) return "No cost findings";
+  if (s.estimated === 0) return "Not estimated";
+  return `${s.includes_upper_bounds ? "Up to " : ""}${usd(s.total_usd)} per month`;
+}
+
+/** What the total is based on. */
+export function savingsCaption(s: Report["summary"]["savings"]): string {
+  if (s.cost_findings === 0) return "No cost rule fired on this scan.";
+  if (s.estimated === 0) return "No cost finding had both the data and a known price.";
+  return `Estimated from ${s.estimated} of ${s.cost_findings} cost findings, using published list prices.`;
 }
 
 /** "$20.00", "up to $10.00", or "-" when no estimate exists. */
