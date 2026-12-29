@@ -1,17 +1,11 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router";
-import { api, type ApiProblem, type EstatePreview } from "../lib/api";
+import { api, type ApiProblem } from "../lib/api";
 import { CONNECT_SOURCES } from "../lib/appNav";
 import { scanPath } from "../lib/paths";
-import { precheckFile, previewSummary, problemLines } from "../lib/uploadFlow";
+import { createFileChecker, previewSummary, problemLines, type Upload } from "../lib/uploadFlow";
 
 type Choice = "sample" | "upload" | null;
-type Upload =
-  | { step: "empty" }
-  | { step: "checking"; name: string }
-  | { step: "invalid"; name: string; problem: ApiProblem }
-  | { step: "ready"; name: string; preview: EstatePreview };
-
 const BUTTON =
   "rounded border border-app-border px-3 py-1.5 text-xs font-bold text-app-accent hover:bg-app-raised disabled:cursor-not-allowed disabled:text-app-muted disabled:opacity-70";
 
@@ -36,7 +30,7 @@ export function ConnectPage() {
   const [upload, setUpload] = useState<Upload>({ step: "empty" });
   const [starting, setStarting] = useState(false);
   const [startProblem, setStartProblem] = useState<ApiProblem | null>(null);
-  const latestCheck = useRef(0); // ignores the answer for a file that was replaced meanwhile
+  const [checkFile] = useState(() => createFileChecker((text) => api.validateEstate(text), setUpload));
 
   async function run(request: Parameters<typeof api.createScan>[0]) {
     setStarting(true);
@@ -47,22 +41,9 @@ export function ConnectPage() {
     else setStartProblem(result.problem);
   }
 
-  async function onFile(file: File | undefined) {
+  function onFile(file: File | undefined) {
     setStartProblem(null);
-    if (!file) return setUpload({ step: "empty" });
-    const early = precheckFile(file);
-    if (early) {
-      return setUpload({ step: "invalid", name: file.name, problem: { code: "precheck", message: early, fields: {} } });
-    }
-    const ticket = ++latestCheck.current;
-    setUpload({ step: "checking", name: file.name });
-    const result = await api.validateEstate(await file.text());
-    if (ticket !== latestCheck.current) return;
-    setUpload(
-      result.ok
-        ? { step: "ready", name: file.name, preview: result.data }
-        : { step: "invalid", name: file.name, problem: result.problem },
-    );
+    void checkFile(file);
   }
 
   return (
@@ -113,7 +94,7 @@ export function ConnectPage() {
             type="file"
             accept=".json,application/json"
             className="mt-2 block text-xs text-app-muted file:mr-3 file:rounded file:border file:border-app-border file:bg-app-raised file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-app-text"
-            onChange={(e) => void onFile(e.target.files?.[0])}
+            onChange={(e) => onFile(e.target.files?.[0])}
           />
           <div role="status" aria-live="polite" className="mt-3 text-sm">
             {upload.step === "empty" ? <p className="text-app-muted">No file chosen.</p> : null}
