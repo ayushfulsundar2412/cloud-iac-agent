@@ -59,10 +59,10 @@ def test_terraform_gaps_are_reported(run):
 
 
 def test_shared_is_applied_first_and_billing_after_it(run):
-    lines = [l for l in read(run, "terraform/current/APPLY_ORDER.md").splitlines()
-             if l[:2] in ("1.", "2.", "3.")]
+    lines = [line for line in read(run, "terraform/current/APPLY_ORDER.md").splitlines()
+             if line[:2] in ("1.", "2.", "3.")]
     assert lines[0].startswith("1. `shared`")
-    assert "Needs: shared" in [l for l in lines if "`billing`" in l][0]
+    assert "Needs: shared" in [line for line in lines if "`billing`" in line][0]
 
 
 def test_current_code_is_untouched_and_proposed_code_has_the_fixes(run):

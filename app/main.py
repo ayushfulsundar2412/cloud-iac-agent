@@ -13,7 +13,6 @@ from app.schemas import (
     DependencyCreate, DependencyOut, ResourceCreate, ResourceOut, ScanCreate, ScanOut,AnalysisSummary,FindingOut
 )
 from app.database import get_conn
-from app.schemas import ResourceCreate, ResourceOut, ScanCreate, ScanOut
 
 import logging
 from app import cache
