@@ -19,7 +19,10 @@ def get_redis() -> redis.Redis:
 
 
 def enqueue_scan(scan_id: int) -> None:
-    """Queue one scan. Retries at most once, and only when the worker raises (infrastructure errors)."""
+    """Queue one scan. Retries at most once, and only when the worker raises (infrastructure errors).
+
+    The retry has no delay on purpose: a delayed retry is only run by an RQ scheduler, which our worker
+    does not start, so the job would wait for ever."""
     from app.scan_runner import JOB_TIMEOUT_SECONDS, run_scan  # imported here: the API need not load the worker code
 
     try:
@@ -28,7 +31,7 @@ def enqueue_scan(scan_id: int) -> None:
             run_scan,
             int(scan_id),
             job_timeout=JOB_TIMEOUT_SECONDS,
-            retry=Retry(max=1, interval=[5]),
+            retry=Retry(max=1),
             result_ttl=60,
             failure_ttl=86400,
         )

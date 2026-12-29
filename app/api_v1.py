@@ -18,7 +18,13 @@ from app.estate import MAX_FILE_BYTES, EstateError, load_estate, parse_estate
 from app.generation import generate_layers
 from app.jobs import QueueUnavailable, enqueue_scan
 from app.ordering import CycleError, LayerCycleError
-from app.scan_runner import MSG_NOT_QUEUED, SAMPLE_ESTATE, fail_scan
+from app.scan_runner import (
+    MSG_NOT_QUEUED,
+    SAMPLE_ESTATE,
+    fail_scan,
+    sweep_old_uploads,
+    sweep_stuck_scans,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1")
@@ -126,9 +132,15 @@ def _check_and_store_estate(raw: bytes) -> dict:
 
     layers = [layer["layer"] for layer in layered.plan["apply_order"]]
     types = dict(sorted(Counter(r["resource_type"] for r in estate["resources"]).items()))
+    sweep_old_uploads()
     with engine.begin() as conn:
-        stored = conn.execute(text("SELECT count(*) FROM estate_uploads")).scalar_one()
-        if stored >= MAX_STORED_UPLOADS:
+        waiting = conn.execute(  # uploads a scan has used are history, not waiting
+            text(
+                "SELECT count(*) FROM estate_uploads u "
+                "WHERE NOT EXISTS (SELECT 1 FROM scans s WHERE s.upload_id = u.id)"
+            )
+        ).scalar_one()
+        if waiting >= MAX_STORED_UPLOADS:
             raise ApiError(429, "too_many_uploads", "Too many uploads are waiting. Try again later.")
         upload_id = conn.execute(
             text(
@@ -174,6 +186,7 @@ def create_scan(body: ScanRequest, enqueue=Depends(get_enqueuer)):
         estate = found  # already checked when it was uploaded
     else:
         estate = load_estate(SAMPLE_ESTATE)["scan"]  # the account and region of the invented sample
+    sweep_stuck_scans()  # a scan left behind by a dead worker must not block new ones
     with engine.begin() as conn:
         conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": ADVISORY_LOCK_KEY})
         active = conn.execute(

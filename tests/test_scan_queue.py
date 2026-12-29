@@ -410,3 +410,46 @@ def test_enqueue_sends_an_integer_id_with_a_timeout_and_one_retry(monkeypatch):
     assert seen["name"] == "scans" and seen["func"] is run_scan and seen["args"] == (12,)
     assert seen["kwargs"]["job_timeout"] == scan_runner.JOB_TIMEOUT_SECONDS
     assert seen["kwargs"]["retry"].max == 1
+
+
+# ---------- recovering from a broken worker or database ----------
+
+def test_the_retry_has_no_delay_because_nothing_runs_delayed_jobs(monkeypatch):
+    seen = {}
+
+    class FakeQueue:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def enqueue(self, *args, **kwargs):
+            seen.update(kwargs)
+
+    monkeypatch.setattr(jobs, "get_redis", lambda: None)
+    monkeypatch.setattr(jobs, "Queue", FakeQueue)
+    jobs.enqueue_scan(1)
+    assert seen["retry"].max == 1
+    assert not any(seen["retry"].intervals)
+
+
+def test_a_database_error_on_the_last_attempt_fails_the_scan(output_dir, monkeypatch):
+    class SpentJob:
+        retries_left = 0
+
+    def hiccup(path, check_size=True):
+        raise OperationalError("SELECT 1", {}, Exception("connection lost"))
+
+    monkeypatch.setattr(scan_runner, "load_estate", hiccup)
+    monkeypatch.setattr(scan_runner, "get_current_job", lambda: SpentJob(), raising=False)
+    sid = make_scan()
+    with pytest.raises(OperationalError):
+        run_scan(sid)
+    row = scan_row(sid)
+    assert row["status"] == "failed" and "connection lost" not in row["error_message"]
+
+
+def test_a_dead_scan_does_not_block_a_new_one(client, queued_ids):
+    dead = make_scan(status="running")
+    age(dead, "started_at", "2 hours")
+    r = client.post("/api/v1/scans", json={"source": "sample"})
+    assert r.status_code == 202
+    assert scan_row(dead)["status"] == "failed"

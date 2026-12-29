@@ -15,6 +15,7 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
+from rq import get_current_job
 from sqlalchemy import text
 from sqlalchemy.exc import OperationalError
 
@@ -234,9 +235,17 @@ def run_scan(scan_id: int) -> str:
         fail_scan(scan_id, MSG_ESTATE)
         return "failed"
     except OperationalError:
-        # The database itself hiccuped. Put the scan back in the queue and let the queue retry once.
-        logger.exception("scan %s: database error, will retry", scan_id)
-        _requeue(scan_id)
+        # The database itself hiccuped. Try once more, and if that was the last try, say it failed.
+        job = get_current_job()  # None when called directly, outside the queue
+        if job is None or job.retries_left:
+            logger.exception("scan %s: database error, will retry", scan_id)
+            _requeue(scan_id)
+        else:
+            logger.exception("scan %s: database error again, giving up", scan_id)
+            try:
+                fail_scan(scan_id, MSG_GENERIC)
+            except Exception:
+                logger.exception("scan %s: could not mark it failed; the sweeper will", scan_id)
         raise
     except Exception:
         logger.exception("scan %s failed", scan_id)

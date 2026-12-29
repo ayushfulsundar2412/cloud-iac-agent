@@ -277,3 +277,20 @@ def test_a_file_that_grows_when_the_worker_rewrites_it_still_scans(client, queue
     upload_id = upload(client, None, raw=raw).json()["upload_id"]
     sid = client.post("/api/v1/scans", json={"source": "upload", "upload_id": upload_id}).json()["id"]
     assert run_scan(sid) == "succeeded"
+
+
+# ---------- the limit on waiting uploads ----------
+
+def test_uploads_that_were_scanned_do_not_count_toward_the_limit(client, queued_ids, monkeypatch):
+    monkeypatch.setattr("app.api_v1.MAX_STORED_UPLOADS", 1)
+    upload_id = upload(client, small_estate()).json()["upload_id"]
+    assert client.post("/api/v1/scans", json={"source": "upload", "upload_id": upload_id}).status_code == 202
+    assert upload(client, small_estate()).status_code == 201
+
+
+def test_expired_uploads_do_not_count_toward_the_limit(client, monkeypatch):
+    monkeypatch.setattr("app.api_v1.MAX_STORED_UPLOADS", 1)
+    assert upload(client, small_estate()).status_code == 201
+    with engine.begin() as conn:
+        conn.execute(text("UPDATE estate_uploads SET created_at = now() - interval '2 days'"))
+    assert upload(client, small_estate()).status_code == 201
