@@ -239,3 +239,41 @@ def test_old_unused_uploads_are_deleted_but_used_and_fresh_ones_stay(client, que
     with engine.connect() as conn:
         left = {str(r[0]) for r in conn.execute(text("SELECT id FROM estate_uploads"))}
     assert left == {old_used, fresh}
+
+
+# ---------- files that used to crash or fail later ----------
+
+def loop_inside_one_app(d):
+    first, second = d["resources"][0], d["resources"][1]
+    second["app"] = first.get("app", "shared")
+    d["dependencies"] = [
+        {"from": first["key"], "to": second["key"], "relationship": "uses"},
+        {"from": second["key"], "to": first["key"], "relationship": "uses"},
+    ]
+
+
+@pytest.mark.parametrize(
+    "mutate",
+    [
+        loop_inside_one_app,
+        lambda d: d.update(dependencies=5),
+        lambda d: d["resources"][0].update(config={"inbound": ["22"]}),
+        lambda d: d["resources"][0].update(config={"size_gb": float("inf")}),
+        lambda d: d["resources"][0].update(name="a\x00b"),
+    ],
+)
+def test_a_bad_shape_is_a_422_not_a_crash(client, mutate):
+    r = upload(client, bad(mutate))
+    assert r.status_code == 422
+    assert r.json()["error"]["code"] == "invalid_estate"
+    assert upload_count() == 0
+
+
+def test_a_file_that_grows_when_the_worker_rewrites_it_still_scans(client, queued_ids):
+    data = small_estate()
+    data["resources"][0]["config"]["note"] = "é" * 200_000  # 400 KB sent, 1.2 MB once escaped
+    raw = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    assert len(raw) < MAX_FILE_BYTES < len(json.dumps(data))
+    upload_id = upload(client, None, raw=raw).json()["upload_id"]
+    sid = client.post("/api/v1/scans", json={"source": "upload", "upload_id": upload_id}).json()["id"]
+    assert run_scan(sid) == "succeeded"

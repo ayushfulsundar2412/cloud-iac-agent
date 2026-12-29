@@ -23,11 +23,12 @@ def _fresh(folder: Path) -> None:
 
 
 def run_pipeline(
-    estate_path, out_dir, use_llm: bool = False, generated_at: str = "", on_stage=None
+    estate_path, out_dir, use_llm: bool = False, generated_at: str = "", on_stage=None,
+    check_size: bool = True
 ) -> PipelineResult:
     """on_stage, if given, is called with 'terraform' and then 'report' just before each part starts."""
     stage = on_stage or (lambda name: None)
-    estate = load_estate(estate_path)
+    estate = load_estate(estate_path, check_size)
     scan, resources, dependencies = estate["scan"], estate["resources"], estate["dependencies"]
 
     stage("terraform")

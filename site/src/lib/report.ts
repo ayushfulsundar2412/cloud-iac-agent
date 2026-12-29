@@ -96,13 +96,13 @@ export function parseFinding(v: unknown): Finding | null {
   const r = v.resource;
   if (!severity || !category || !status || estimate === undefined) return null;
   if (![v.rule_id, v.title, v.evidence, v.why_it_matters, v.suggested_fix, v.terraform_fix.note].every(isStr)) return null;
-  if (!isInt(r.id) || ![r.aws_id, r.type, r.name].every(isStr)) return null;
+  if (!isInt(r.id) || ![r.aws_id, r.type].every(isStr) || !(r.name === null || isStr(r.name))) return null;
   return {
     rule_id: v.rule_id as string,
     severity,
     category,
     title: v.title as string,
-    resource: { id: r.id, aws_id: r.aws_id as string, type: r.type as string, name: r.name as string, app: isStr(r.app) ? r.app : "shared" },
+    resource: { id: r.id, aws_id: r.aws_id as string, type: r.type as string, name: isStr(r.name) ? r.name : (r.aws_id as string), app: isStr(r.app) ? r.app : "shared" },
     evidence: v.evidence as string,
     why_it_matters: v.why_it_matters as string,
     suggested_fix: v.suggested_fix as string,
@@ -135,8 +135,8 @@ export function parseReport(v: unknown): Report | null {
   if (!isInt(c.fully_checked) || !Array.isArray(c.partly_checked) || !isObject(c.no_rules_for_type)) return null;
   const partly: Report["coverage"]["partly_checked"] = [];
   for (const p of c.partly_checked) {
-    if (!isObject(p) || !isStr(p.name) || !isStr(p.type) || !strings(p.missing)) return null;
-    partly.push({ name: p.name, type: p.type, missing: p.missing });
+    if (!isObject(p) || !(p.name === null || isStr(p.name)) || !isStr(p.type) || !strings(p.missing)) return null;
+    partly.push({ name: isStr(p.name) ? p.name : `resource ${String(p.id)}`, type: p.type, missing: p.missing });
   }
   const none: Record<string, number> = {};
   for (const [k, n] of Object.entries(c.no_rules_for_type)) {

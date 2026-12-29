@@ -22,7 +22,8 @@ from app.scan_runner import scan_output_dir
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1")
 
-MAX_FILE_READ_BYTES = 1_000_000
+# Only files our own worker wrote are read. A report is several times larger than the estate behind it.
+MAX_FILE_READ_BYTES = 50_000_000
 LAYER = r"[a-z0-9-]{1,63}"
 # The only files a browser may ask for, relative to <scan folder>/terraform.
 ALLOWED_PATH = re.compile(rf"^(?:(?:current|proposed)/(?:{LAYER}/main\.tf|APPLY_ORDER\.md)|fixes\.diff|GAPS\.txt)$")

@@ -1,4 +1,5 @@
 import json
+import math
 import re
 from pathlib import Path
 
@@ -9,6 +10,8 @@ TYPE_PATTERN = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
 APP_PATTERN = re.compile(r"^[a-z0-9-]{1,50}$")
 ACCOUNT_PATTERN = re.compile(r"^\d{12}$")
 REGION_PATTERN = re.compile(r"^[a-z]{2}(-[a-z]+)+-\d$")
+# The database cannot store a zero character or half of a two-part (surrogate) character.
+UNSTORABLE = re.compile(r"[\x00\ud800-\udfff]")
 
 
 class EstateError(ValueError):
@@ -19,10 +22,27 @@ def _fail(message: str):
     raise EstateError(message)
 
 
-def load_estate(path) -> dict:
-    """Read and validate an estate file."""
+def _check_values(data) -> None:
+    """Refuse values that Python accepts but the database or a later step cannot handle."""
+    stack = [data]  # a list, not recursion, so deep nesting cannot crash this
+    while stack:
+        value = stack.pop()
+        if isinstance(value, dict):
+            stack.extend(value.keys())
+            stack.extend(value.values())
+        elif isinstance(value, list):
+            stack.extend(value)
+        elif isinstance(value, float) and not math.isfinite(value):
+            _fail("the file contains a number that is not finite (NaN or Infinity)")
+        elif isinstance(value, str) and UNSTORABLE.search(value):
+            _fail("the file contains a character that cannot be stored")
+
+
+def load_estate(path, check_size: bool = True) -> dict:
+    """Read and validate an estate file. check_size=False is only for the worker's own copy of an
+    upload: it was size checked when uploaded, and rewriting it can make it bigger."""
     path = Path(path)
-    if path.stat().st_size > MAX_FILE_BYTES:
+    if check_size and path.stat().st_size > MAX_FILE_BYTES:
         _fail("the estate file is too large")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -35,6 +55,7 @@ def parse_estate(data) -> dict:
     """Check the shape of an estate and turn resource keys into numeric ids."""
     if not isinstance(data, dict):
         _fail("the file must contain a JSON object")
+    _check_values(data)
 
     scan = data.get("scan")
     if not isinstance(scan, dict):
@@ -74,6 +95,16 @@ def parse_estate(data) -> dict:
         config = raw.get("config", {})
         if not isinstance(config, dict):
             _fail(f"{where}.config must be an object")
+        if "inbound" in config:
+            inbound = config["inbound"]
+            if inbound is None:  # unknown, the same as leaving it out
+                config = {k: v for k, v in config.items() if k != "inbound"}
+            elif not isinstance(inbound, list):
+                _fail(f"{where}.config.inbound must be a list")
+            else:
+                for position, item in enumerate(inbound):
+                    if not isinstance(item, dict):
+                        _fail(f"{where}.config.inbound[{position}] must be an object")
 
         number = index + 1
         ids[key] = number
@@ -89,7 +120,10 @@ def parse_estate(data) -> dict:
         )
 
     dependencies, seen = [], set()
-    for index, raw in enumerate(data.get("dependencies", [])):
+    raw_dependencies = data.get("dependencies", [])
+    if not isinstance(raw_dependencies, list):
+        _fail("dependencies must be a list")
+    for index, raw in enumerate(raw_dependencies):
         where = f"dependencies[{index}]"
         if not isinstance(raw, dict):
             _fail(f"{where} must be an object")
