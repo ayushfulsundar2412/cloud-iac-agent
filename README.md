@@ -2,7 +2,7 @@
 
 # ☁️ Cloud IaC Agent
 
-**Turn a hand-built AWS setup into a risk and cost report, plus Terraform you can review.**
+**Turn a hand-built AWS setup into Terraform you can review, reuse and trust.**
 
 ![Status](https://img.shields.io/badge/status-prototype-orange)
 ![Data](https://img.shields.io/badge/data-sample%20only-blue)
@@ -22,9 +22,13 @@
 ## 🧭 The idea in one minute
 
 Many companies built their AWS setup by clicking around the console, with no Infrastructure as Code (IaC). Nobody
-has a blueprint, nobody knows what is unsafe, and money goes to things nobody uses.
+has a blueprint, and copying each resource into fixed code does not give a team something it can reuse.
 
-This project reads a description of such a setup and produces:
+**Where this is going:** read the setup, map how its parts depend on each other, find the parts that repeat, and turn
+them into reusable Terraform modules, with evidence that each module matches what is running. **The module part is not
+built yet.**
+
+**What works today:** the project reads a description of a setup and produces:
 
 | 📋 A report | 🧱 Terraform (current) | 🔧 Terraform (proposed) |
 | --- | --- | --- |
@@ -33,8 +37,10 @@ This project reads a description of such a setup and produces:
 ## ⚠️ Read this first: what is real and what is not
 
 - **All data is invented** (`sample/estate.json`) **or an estate file you upload yourself.**
-- **The scanner for a real AWS account is NOT built.** Nothing here calls AWS or needs AWS credentials. In the web
-  app, "Connect AWS" is shown as *coming soon*.
+- **Reusable modules are NOT built.** Today's Terraform is flat: one folder per `app` tag, one block per resource.
+- **The scanner for a real AWS account is NOT finished.** `app/scanning/` holds a read-only EC2 collector and mapper,
+  tested on hand-made answers only. Nothing in the app calls them, and they have never run on a real account. In the
+  web app, "Connect AWS" is shown as *coming soon*.
 - `app/scanning/rules.py` is a small early sketch that nothing imports. It is not a scanner.
 - Dollar figures are **estimates**, for **one region** (`us-east-1`), each with its method, source and date.
 - The tool never runs `plan` or `apply`.
@@ -256,7 +262,7 @@ app/
   llm_core/           pluggable model backends and validated structured output with retries
   ordering.py         creation order, layers, loop detection
   database.py, cache.py, schemas.py, scan_store.py
-  scanning/           unused early sketch, not a scanner
+  scanning/           EC2 collector and mapper (not connected yet); rules.py is an unused early sketch
 dashboard/            local NiceGUI page (view.py holds the logic)
 migrations/           Alembic migrations 0001 to 0005
 sample/estate.json    the invented estate (15 resources, 3 layers)
@@ -287,7 +293,8 @@ database `DATABASE_URL` points to, so do not run it against data you care about.
 
 ## 🚧 Not built yet
 
-- [ ] The real AWS scanner (mapping AWS responses to estate rows) and any test on a real or sandbox account
+- [ ] **Reusable modules:** the dependency graph, finding repeated groups, choosing variables, and the trust checks
+- [ ] The rest of the real AWS scanner, and any test on a real or sandbox account
 - [ ] Terraform templates for RDS, EBS, VPC and more; detecting existing Terraform
 - [ ] Sign-in and organisations; multiple accounts and regions; real billing or usage data
 - [ ] Deployment (checks run automatically; nothing is deployed)
