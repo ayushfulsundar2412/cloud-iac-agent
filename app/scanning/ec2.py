@@ -71,7 +71,30 @@ def _stopped_days(instance: dict, scanned_at: datetime):
     return age.days if age.days >= 0 else None
 
 
-def _config(instance: dict, state: str, scanned_at: datetime) -> dict:
+def _managed_by(instance: dict, tags: dict):
+    """Set when AWS creates and removes the server itself, so it should not be adopted alone.
+    Auto Scaling tags its instances:
+    https://docs.aws.amazon.com/autoscaling/ec2/userguide/ec2-auto-scaling-tagging.html"""
+    if "aws:autoscaling:groupName" in tags:
+        return "auto scaling"
+    return "spot" if instance.get("InstanceLifecycle") == "spot" else None
+
+
+def _network(instance: dict) -> dict:
+    """Where the server sits and what it may do. Ids and names only."""
+    groups = (_text(_dict(g).get("GroupId")) for g in _list(instance.get("SecurityGroups")))
+    # arn:aws:iam::<account>:instance-profile/<path/>name - only the name is kept
+    profile = _text(_dict(instance.get("IamInstanceProfile")).get("Arn"))
+    check = instance.get("SourceDestCheck")
+    return {
+        "security_group_ids": [g for g in groups if g] or None,
+        "subnet_id": _text(instance.get("SubnetId")) or None,
+        "iam_instance_profile": profile.rsplit("/", 1)[-1] if "/" in profile else None,
+        "source_dest_check": check if isinstance(check, bool) else None,
+    }
+
+
+def _config(instance: dict, tags: dict, state: str, scanned_at: datetime) -> dict:
     """The settings we keep. A setting we could not read is left out, which means unknown."""
     options = _dict(instance.get("MetadataOptions"))
     tokens, endpoint = options.get("HttpTokens"), options.get("HttpEndpoint")
@@ -83,6 +106,8 @@ def _config(instance: dict, state: str, scanned_at: datetime) -> dict:
         "metadata_http_endpoint": endpoint if endpoint in ("enabled", "disabled") else None,
         "public_ip": _public_ip(instance, state),
         "stopped_days": _stopped_days(instance, scanned_at) if state == "stopped" else None,
+        "managed_by": _managed_by(instance, tags),
+        **_network(instance),
     }
     return {name: value for name, value in config.items() if value is not None}
 
@@ -120,7 +145,7 @@ def map_instances(pages: list, scanned_at: datetime) -> tuple:
                     "resource_id": instance_id,
                     "name": tags.get("Name") or None,
                     "app": _layer(tags.get("app", "")),
-                    "config": _config(instance, state, scanned_at),
+                    "config": _config(instance, tags, state, scanned_at),
                 }
             )
     return rows, problems

@@ -86,20 +86,39 @@ def _security_group(r: dict, local: str, refs: dict, fix: bool = False):
     return blocks, gaps
 
 
+def _is_text(value) -> bool:
+    return isinstance(value, str) and value != ""
+
+
 def _ec2_instance(r: dict, local: str, refs: dict, fix: bool = False):
     cfg = r.get("config") or {}
     ami, instance_type = cfg.get("ami"), cfg.get("instance_type")
     missing = [k for k, v in (("ami", ami), ("instance_type", instance_type)) if not v]
     if missing:
         return [], [f"resource {r['id']}: instance skipped, missing {', '.join(missing)}"]
+    if cfg.get("managed_by") in ("auto scaling", "spot"):
+        return [], [
+            f"resource {r['id']}: instance skipped, it is managed by {cfg['managed_by']}, "
+            "so AWS may replace it at any time"
+        ]
     lines = [
         f'resource "aws_instance" "{local}" {{',
         f"  ami           = {hcl_str(ami)}",
         f"  instance_type = {hcl_str(instance_type)}",
     ]
-    if refs.get("security_groups"):
-        ids = ", ".join(refs["security_groups"])
-        lines.append(f"  vpc_security_group_ids = [{ids}]")
+    if _is_text(cfg.get("subnet_id")):
+        lines.append(f"  subnet_id     = {hcl_str(cfg['subnet_id'])}")
+    # A group we also generate is referred to by name, any other by its AWS id
+    references = refs.get("security_groups") or {}
+    listed = cfg.get("security_group_ids")
+    listed = [g for g in listed if _is_text(g)] if isinstance(listed, list) else []
+    groups = [references.get(g) or hcl_str(g) for g in listed] or list(references.values())
+    if groups:
+        lines.append(f"  vpc_security_group_ids = [{', '.join(groups)}]")
+    if _is_text(cfg.get("iam_instance_profile")):
+        lines.append(f"  iam_instance_profile = {hcl_str(cfg['iam_instance_profile'])}")
+    if cfg.get("source_dest_check") is False:  # left out, Terraform would switch it back on
+        lines.append("  source_dest_check = false")
     # the same condition as the ec2-imdsv1 rule, so there is never a fix without a finding
     imds_off = cfg.get("metadata_http_endpoint") == "disabled"
     if fix and not imds_off and cfg.get("metadata_http_tokens") == "optional":
@@ -112,7 +131,14 @@ def _ec2_instance(r: dict, local: str, refs: dict, fix: bool = False):
         ]
     if r.get("name"):
         lines += ["", "  tags = {", f"    Name = {hcl_str(r['name'])}", "  }"]
-    lines.append("}")
+    lines += [
+        "",
+        "  # We do not copy your other tags (they can hold secrets), so Terraform must leave tags alone",
+        "  lifecycle {",
+        "    ignore_changes = [tags]",
+        "  }",
+        "}",
+    ]
     blocks = ["\n".join(lines), _import_block("aws_instance", local, r["resource_id"])]
     return blocks, []
 
