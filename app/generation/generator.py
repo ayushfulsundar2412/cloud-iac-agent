@@ -95,7 +95,7 @@ def _render_layer(layer_ids, by_id, dependencies, local_names, generated, fix=Fa
             gaps.append(f"resource {rid}: type '{r['resource_type']}' is not supported yet")
             continue
 
-        references = []
+        references = {}  # the security group's AWS id -> how this folder refers to it
         for d in dependencies:
             if d["from_resource_id"] != rid or d["relationship"] != "uses_security_group":
                 continue
@@ -108,7 +108,7 @@ def _render_layer(layer_ids, by_id, dependencies, local_names, generated, fix=Fa
             ):
                 gaps.append(f"resource {rid}: needs security group {target}, which was not generated")
             elif target in layer_set:
-                references.append(f"aws_security_group.{local_names[target]}.id")
+                references[target_row["resource_id"]] = f"aws_security_group.{local_names[target]}.id"
             else:  # lives in another folder: look it up by its existing ID
                 local = local_names[target]
                 data_blocks[target] = (
@@ -116,7 +116,7 @@ def _render_layer(layer_ids, by_id, dependencies, local_names, generated, fix=Fa
                     f"  id = {hcl_str(target_row['resource_id'])}\n"
                     "}"
                 )
-                references.append(f"data.aws_security_group.{local}.id")
+                references[target_row["resource_id"]] = f"data.aws_security_group.{local}.id"
 
         rendered, rendered_gaps = renderer(
             r, local_names[rid], {"security_groups": references}, fix

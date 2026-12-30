@@ -174,3 +174,29 @@ def test_the_rows_work_with_the_existing_report(tmp_path):
     assert [f["rule_id"] for f in result.report["findings"]] == ["ec2-imdsv1"]
     main_tf = tmp_path / "out" / "terraform" / "current" / "website" / "main.tf"
     assert "i-0a1b2c3d4e5f00001" in main_tf.read_text(encoding="utf-8")
+
+
+def test_network_and_role_facts_are_kept():
+    config = one_row(
+        SubnetId="subnet-0abc",
+        SecurityGroups=[{"GroupId": "sg-0aaa", "GroupName": "web"}, {"GroupId": "sg-0bbb"}],
+        IamInstanceProfile={"Arn": "arn:aws:iam::123456789012:instance-profile/team/web-role"},
+        SourceDestCheck=False,
+    )["config"]
+    assert config["subnet_id"] == "subnet-0abc"
+    assert config["security_group_ids"] == ["sg-0aaa", "sg-0bbb"]
+    assert config["iam_instance_profile"] == "web-role"  # the name, without the account number
+    assert config["source_dest_check"] is False
+
+
+@pytest.mark.parametrize(
+    "changes, expected",
+    [
+        ({"Tags": [{"Key": "aws:autoscaling:groupName", "Value": "web-asg"}]}, "auto scaling"),
+        ({"InstanceLifecycle": "spot"}, "spot"),
+        ({"InstanceLifecycle": "scheduled"}, None),
+        ({}, None),
+    ],
+)
+def test_servers_that_aws_manages_are_labelled(changes, expected):
+    assert one_row(**changes)["config"].get("managed_by") == expected
