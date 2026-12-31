@@ -139,9 +139,9 @@ def test_without_redis_configured_the_real_queue_says_503(client):
 # ---------- GET /api/v1/scans ----------
 
 def test_get_one_scan_and_404s(client):
-    sid = make_scan(status="running", progress_stage="evaluate_rules", progress_pct=50)
+    sid = make_scan(status="running", progress_stage="generate_terraform", progress_pct=70)
     body = client.get(f"/api/v1/scans/{sid}").json()
-    assert body["status"] == "running" and body["stage"] == "evaluate_rules" and body["progress_pct"] == 50
+    assert body["status"] == "running" and body["stage"] == "generate_terraform" and body["progress_pct"] == 70
     assert body["counts"] is None
     missing = client.get("/api/v1/scans/999")
     assert missing.status_code == 404 and missing.json()["error"]["code"] == "not_found"
@@ -190,17 +190,15 @@ def test_run_scan_succeeds_and_matches_the_pinned_demo_numbers(client, output_di
     monkeypatch.setattr(scan_runner, "_set_progress", lambda sid, stage: (stages.append(stage), real(sid, stage)))
     sid = make_scan()
     assert run_scan(sid) == "succeeded"
-    assert stages == ["load_source", "save_resources", "evaluate_rules", "generate_terraform", "build_report"]
+    assert stages == ["load_source", "save_resources", "generate_terraform"]
     row = scan_row(sid)
     assert row["status"] == "succeeded" and row["progress_pct"] == 100 and row["progress_stage"] == "done"
     assert row["started_at"] is not None and row["finished_at"] is not None and row["error_message"] is None
-    assert count("resources", sid) == 15 and count("findings", sid) == 13
+    assert count("resources", sid) == 15
     body = client.get(f"/api/v1/scans/{sid}").json()
-    assert body["counts"] == {"resources": 15, "findings": 13, "high": 4, "medium": 5, "low": 4}
+    assert body["counts"] == {"resources": 15}
     out = output_dir / str(sid)
-    assert (out / "report.json").is_file() and (out / "terraform" / "fixes.diff").is_file()
-    report = json.loads((out / "report.json").read_text(encoding="utf-8"))
-    assert report["summary"]["resources_checked"] == 15 and report["summary"]["findings"] == 13
+    assert (out / "terraform" / "fixes.diff").is_file() and not (out / "report.json").exists()
 
 
 def test_run_scan_ignores_scans_that_are_not_waiting(output_dir):
@@ -220,7 +218,7 @@ def test_running_the_same_scan_again_does_not_duplicate_rows(output_dir):
     with engine.begin() as conn:
         conn.execute(text("UPDATE scans SET status = 'queued' WHERE id = :id"), {"id": sid})
     assert run_scan(sid) == "succeeded"
-    assert count("resources", sid) == 15 and count("findings", sid) == 13
+    assert count("resources", sid) == 15
 
 
 def test_an_upload_scan_without_its_file_fails_safely(output_dir):
@@ -255,10 +253,10 @@ def test_a_scan_cancelled_midway_stays_cancelled(output_dir, monkeypatch):
     sid = make_scan()
     real = scan_runner.run_pipeline
 
-    def cancel_then_continue(*args, on_stage=None, **kwargs):
+    def cancel_then_continue(*args, **kwargs):
         with engine.begin() as conn:
             conn.execute(text("UPDATE scans SET status = 'cancelled' WHERE id = :id"), {"id": sid})
-        return real(*args, on_stage=on_stage, **kwargs)
+        return real(*args, **kwargs)
 
     monkeypatch.setattr(scan_runner, "run_pipeline", cancel_then_continue)
     assert run_scan(sid) == "aborted"
@@ -337,7 +335,7 @@ def test_events_follow_a_scan_through_its_stages(monkeypatch):
     steps = iter(
         [
             "UPDATE scans SET status='running', progress_stage='load_source', progress_pct=10 WHERE id=:id",
-            "UPDATE scans SET progress_stage='evaluate_rules', progress_pct=50 WHERE id=:id",
+            "UPDATE scans SET progress_stage='generate_terraform', progress_pct=70 WHERE id=:id",
             "UPDATE scans SET status='succeeded', progress_stage='done', progress_pct=100 WHERE id=:id",
         ]
     )
@@ -351,7 +349,7 @@ def test_events_follow_a_scan_through_its_stages(monkeypatch):
     assert [(e["status"], e["progress_pct"]) for e in events] == [
         ("queued", None),
         ("running", 10),
-        ("running", 50),
+        ("running", 70),
         ("succeeded", 100),
     ]
 

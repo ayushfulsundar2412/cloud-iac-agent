@@ -82,7 +82,7 @@ def test_a_valid_file_can_be_scanned_end_to_end(client, queued_ids, output_dir):
     assert body["status"] == "succeeded" and body["source_kind"] == "upload"
     assert body["counts"]["resources"] == 3  # the uploaded file, not the sample
     out = output_dir / str(sid)
-    assert (out / "report.json").is_file() and (out / "estate.json").is_file()
+    assert (out / "terraform" / "GAPS.txt").is_file() and (out / "estate.json").is_file()
 
 
 # ---------- a bad file ----------

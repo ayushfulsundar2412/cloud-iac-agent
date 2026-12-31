@@ -1,35 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { api, type ApiProblem, type ApiScan } from "../lib/api";
-import { PATHS, SCAN_TABS, scanPath, type ScanTab } from "../lib/paths";
+import { PATHS } from "../lib/paths";
 import { browserWatchEnv, STAGES, stageText, statusText, watchScan } from "../lib/scanProgress";
 import { AppNotFound } from "./pages";
-import { ChecksTab, FindingsTab, OverviewTab, TerraformTab } from "./ScanResults";
+import { TerraformView } from "./TerraformView";
 import { sourceLabel } from "./ScansPage";
-
-const TAB_LABELS: Record<ScanTab | "overview", string> = {
-  overview: "Overview",
-  findings: "Findings",
-  terraform: "Terraform",
-  checks: "Could not check",
-};
-
-function Tabs({ id, current }: { id: number; current: ScanTab | "overview" }) {
-  return (
-    <nav aria-label="Scan sections" className="mt-4 flex gap-1 border-b border-app-border">
-      {(["overview", ...SCAN_TABS] as const).map((t) => (
-        <Link
-          key={t}
-          to={t === "overview" ? scanPath(id) : scanPath(id, t)}
-          aria-current={t === current ? "page" : undefined}
-          className={`-mb-px border-b-2 px-3 py-2 text-sm font-bold ${t === current ? "border-app-accent text-app-text" : "border-transparent text-app-accent hover:bg-app-raised"}`}
-        >
-          {TAB_LABELS[t]}
-        </Link>
-      ))}
-    </nav>
-  );
-}
 
 const ACTION =
   "inline-flex items-center rounded border border-app-border px-3 py-1.5 text-xs font-bold text-app-accent hover:bg-app-raised";
@@ -58,8 +34,7 @@ function Progress({ scan }: { scan: ApiScan }) {
 }
 
 export function ScanDetailPage() {
-  const { id: raw, tab: rawTab } = useParams();
-  const tab = rawTab === undefined ? "overview" : SCAN_TABS.find((t) => t === rawTab);
+  const { id: raw } = useParams();
   const id = raw !== undefined && /^[1-9][0-9]{0,9}$/.test(raw) ? Number(raw) : null;
   const [scan, setScan] = useState<ApiScan | null>(null);
   const [problem, setProblem] = useState<ApiProblem | null>(null);
@@ -81,7 +56,7 @@ export function ScanDetailPage() {
     );
   }, [id]);
 
-  if (id === null || tab === undefined || problem?.code === "not_found") return <AppNotFound />;
+  if (id === null || problem?.code === "not_found") return <AppNotFound />;
 
   return (
     <>
@@ -125,15 +100,9 @@ export function ScanDetailPage() {
           ) : null}
 
           {scan.status === "succeeded" ? (
-            <>
-              <Tabs id={id} current={tab} />
-              <div className="mt-4">
-                {tab === "overview" ? <OverviewTab id={id} /> : null}
-                {tab === "findings" ? <FindingsTab id={id} /> : null}
-                {tab === "terraform" ? <TerraformTab id={id} /> : null}
-                {tab === "checks" ? <ChecksTab id={id} /> : null}
-              </div>
-            </>
+            <div className="mt-4">
+              <TerraformView id={id} />
+            </div>
           ) : null}
         </section>
       ) : null}

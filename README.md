@@ -30,9 +30,9 @@ built yet.**
 
 **What works today:** the project reads a description of a setup and produces:
 
-| 📋 A report | 🧱 Terraform (current) | 🔧 Terraform (proposed) |
-| --- | --- | --- |
-| Risks and wasted spend, each with a written reason, a fix and a sourced estimate | Code that describes the setup **as it is**, with `import` blocks so Terraform adopts what exists | A second copy with a few safe fixes, plus a `fixes.diff` to review |
+| 🧱 Terraform (current) | 🔧 Terraform (proposed) |
+| --- | --- |
+| Code that describes the setup **as it is**, with `import` blocks so Terraform adopts what exists | A second copy with a few safe fixes, plus a `fixes.diff` to review |
 
 ## ⚠️ Read this first: what is real and what is not
 
@@ -41,68 +41,35 @@ built yet.**
 - **The scanner for a real AWS account is NOT finished.** `app/scanning/` holds a read-only EC2 collector and mapper,
   tested on hand-made answers only. Nothing in the app calls them, and they have never run on a real account. In the
   web app, "Connect AWS" is shown as *coming soon*.
-- `app/scanning/rules.py` is a small early sketch that nothing imports. It is not a scanner.
-- Dollar figures are **estimates**, for **one region** (`us-east-1`), each with its method, source and date.
+- **There is no cost or risk report any more.** It was removed so the project can focus on Terraform. The code is still
+  in the git history.
 - The tool never runs `plan` or `apply`.
-- Accuracy on real accounts has **not** been measured.
+- The generated Terraform has **not** been checked against a real account.
 
 ## 🔄 How it works
 
 ```mermaid
 flowchart LR
     A[Estate file<br/>JSON] --> B[Strict checks<br/>untrusted input]
-    B --> C[14 fixed rules]
-    C --> D[Report<br/>risk + cost]
     B --> E[Terraform templates]
     E --> F[current/]
     E --> G[proposed/<br/>safe fixes]
     F --> H[fixes.diff]
     G --> H
     E --> I[GAPS.txt<br/>what could not be written]
-    I --> D
 ```
 
 1. **Estate** – resources and how they depend on each other, validated by `app/estate.py`.
-2. **Findings** – 14 fixed rules in code. A rule fires only on an explicit bad value. A missing setting is never a
-   finding; it is listed under *could not check*.
-3. **Report** – `report.md` and `report.json`: findings, estimated savings and a coverage section.
-4. **Terraform** – written from templates, never by a language model. Missing data (for example an AMI) becomes a
+2. **Terraform** – written from templates, never by a language model. Missing data (for example an AMI) becomes a
    listed **gap**, never an invented value. One folder per `app` tag, `shared` first, with an `APPLY_ORDER.md`.
-5. **Proposed fixes** – a second copy of the Terraform plus the diff.
-
-> The Terraform is generated before the report, because the report needs to know which resources got Terraform and
-> which gaps exist (`app/pipeline.py`).
-
-### 🔍 The 14 checks
-
-| Rule | Severity | Kind | Applies to |
-| --- | :---: | :---: | --- |
-| `sg-admin-open` | 🔴 high | risk | security group |
-| `sg-db-ports-open` | 🔴 high | risk | security group |
-| `sg-all-traffic-open` | 🔴 high | risk | security group |
-| `s3-no-public-access-block` | 🔴 high | risk | S3 bucket |
-| `rds-public` | 🔴 high | risk | RDS instance |
-| `rds-no-backups` | 🟠 medium | risk | RDS instance |
-| `rds-unencrypted` | 🟠 medium | risk | RDS instance |
-| `ec2-imdsv1` | 🟠 medium | risk | EC2 instance |
-| `ec2-public-ip` | 🟠 medium | risk | EC2 instance |
-| `ebs-unattached` | 🟠 medium | cost | EBS volume |
-| `ebs-gp2` | 🔵 low | cost | EBS volume |
-| `ec2-stopped-long` | 🔵 low | cost | EC2 instance |
-| `snapshot-old` | 🔵 low | cost | EBS snapshot |
-| `eip-unassociated` | 🔵 low | cost | Elastic IP |
-
-Four of the five cost rules have price estimators (`app/reporting/pricing.py`); a stopped server is not estimated yet. Prices are dated in that file and exist
-for `us-east-1` only; otherwise the report says "not estimated". Snapshot figures are upper bounds ("up to"). When
-one resource has several cost findings, only the largest estimate is counted, so savings are never added twice.
+3. **Proposed fixes** – a second copy of the Terraform with a few safe fixes, plus the diff.
 
 ### 🧱 Terraform support
 
 Templates exist for **three** types: **security group**, **S3 bucket** and **EC2 instance**. Other types (RDS, EBS
-volumes and snapshots, Elastic IPs, VPCs) may be checked by rules but get no Terraform. They show up in the gaps list
-as "not supported yet".
+volumes and snapshots, Elastic IPs, VPCs) get no Terraform yet. They show up in the gaps list as "not supported yet".
 
-Fix mode proposes only three changes and never deletes anything:
+The proposed copy makes only three changes and never deletes anything:
 
 | Fix | What it does |
 | --- | --- |
@@ -110,7 +77,7 @@ Fix mode proposes only three changes and never deletes anything:
 | S3 bucket without a public access block | Adds a block with all four protections on |
 | EC2 instance allowing IMDSv1 | Requires IMDSv2 |
 
-Everything else is marked *needs a person* or *not yet supported*.
+Nothing else is changed.
 
 ---
 
@@ -129,8 +96,6 @@ This reads `sample/estate.json` and writes to `build/demo/`:
 
 ```text
 build/demo/
-├── report.md
-├── report.json
 └── terraform/
     ├── current/<layer>/main.tf   (+ APPLY_ORDER.md)
     ├── proposed/<layer>/main.tf  (+ APPLY_ORDER.md)
@@ -138,7 +103,6 @@ build/demo/
     └── GAPS.txt
 ```
 
-Add `--llm` to let an optional local model reword explanations (off by default; the report works without it).
 The script prints a **SAMPLE DATA** banner and a short summary. The sample numbers are pinned in
 `tests/test_pipeline.py`.
 
@@ -170,7 +134,7 @@ You need PostgreSQL 16 and Redis 7. Copy `.env.example` to `.env` and replace th
 | `TEST_DATABASE_URL` | tests (the database name must end in `_test`) |
 | `POSTGRES_PASSWORD` | Docker Compose (it refuses to start without it) |
 | `REDIS_URL` | the queue; empty disables Redis |
-| `LLM_BACKEND`, `OLLAMA_MODEL` | optional explanations (`ollama` is the default) |
+| `LLM_BACKEND`, `OLLAMA_MODEL` | the language model helper, not used by the app today (`ollama` is the default) |
 
 </details>
 
@@ -195,22 +159,14 @@ npm run dev                          # web app; /api is forwarded to 127.0.0.1:8
 
 | Where | What you get |
 | --- | --- |
-| `/` | Public website: how it works, checks, security, sample report, FAQ, request access, privacy and terms drafts |
+| `/` | Public website: how it works, security, FAQ, request access, privacy and terms drafts |
 | `/app/connect` | Choose a source: the sample estate or an uploaded file (Connect AWS is *coming soon*) |
 | `/app/scans` | Scan list, with live progress |
-| `/app/scans/<id>` | One scan: overview, Findings, Terraform (current, proposed, diff, zip) and Checks tabs |
-| `/app/policies`, `/app/settings` | Placeholders ("not available yet") |
+| `/app/scans/<id>` | One scan: its Terraform (current, proposed, diff, gaps, zip) |
+| `/app/terraform` | Opens the latest finished scan |
+| `/app/settings` | Placeholder ("not available yet") |
 
 Only one scan can be queued or running at a time.
-
-### 📊 Local dashboard (developer tool)
-
-```powershell
-pip install -r requirements-ui.txt
-python -m dashboard.app              # http://127.0.0.1:8080  (set DASHBOARD_PORT to change)
-```
-
-It runs the same pipeline on the sample estate and does not need a database.
 
 ## 🧪 Tests
 
@@ -250,34 +206,26 @@ the linter, all Python tests with Postgres and Redis, the site's typecheck, test
 app/
   main.py             FastAPI app and the older /scans routes
   api_v1.py           /api/v1: estate validation, scans, progress events (SSE)
-  public_api.py       /api/v1: rules list, sample report, access requests
-  scan_results.py     /api/v1: report and Terraform files of a finished scan, zip download
-  scan_runner.py      the worker's job: 5 stages with progress, safe error messages, sweepers
+  public_api.py       /api/v1: access requests
+  scan_results.py     /api/v1: Terraform files of a finished scan, zip download
+  scan_runner.py      the worker's job: 3 stages with progress, safe error messages, sweepers
   jobs.py, worker.py  queue (Redis + RQ) and the worker process
   estate.py           strict estate file checks
-  pipeline.py         estate file -> report + Terraform (used by the demo, dashboard and worker)
-  findings/           rule registry and the 14 rules
+  pipeline.py         estate file -> Terraform (used by the demo and the worker)
   generation/         Terraform: hcl.py (safe text), templates.py, generator.py, diff.py
-  reporting/          report builder, written explanations, prices, fix status, optional LLM explainer
   llm_core/           pluggable model backends and validated structured output with retries
   ordering.py         creation order, layers, loop detection
-  database.py, cache.py, schemas.py, scan_store.py
-  scanning/           EC2 collector and mapper (not connected yet); rules.py is an unused early sketch
-dashboard/            local NiceGUI page (view.py holds the logic)
+  database.py, cache.py, schemas.py
+  scanning/           EC2 collector and mapper (not connected yet)
 migrations/           Alembic migrations 0001 to 0005
 sample/estate.json    the invented estate (15 resources, 3 layers)
-scripts/              run_demo.py (the main one); older demos and export_showcase.py
+scripts/              run_demo.py (the main one) and a few small demos
 site/                 React web app (public website and /app)
 tests/                pytest suite
 ```
 
-**Other root files.** `main.py` is an early "notes" toy API from the first lessons (the real app is
-`app.main:app`). `db_check.py` and `scratch.py` are early learning scripts; `db_check.py` writes rows to whatever
-database `DATABASE_URL` points to, so do not run it against data you care about. `site/public/data` and
-`scripts/export_showcase.py` hold an old snapshot export that the site no longer reads.
-
-**Database tables** (created by Alembic): `scans`, `resources`, `resource_dependencies`, `findings`,
-`estate_uploads`, `access_requests`.
+**Database tables** (created by Alembic): `scans`, `resources`, `resource_dependencies`,
+`estate_uploads`, `access_requests`, and `findings` (no longer used).
 
 </details>
 
@@ -285,10 +233,10 @@ database `DATABASE_URL` points to, so do not run it against data you care about.
 
 | Principle | How |
 | --- | --- |
-| **Untrusted text stays inert** | Terraform strings escape `${` and `%{`. Markdown puts customer text in code spans and strips link characters. The dashboard uses plain labels only |
+| **Untrusted text stays inert** | Terraform strings escape `${` and `%{`. The web app shows customer text as plain text, never as HTML |
 | **Paths are allow-listed** | The API serves only a fixed set of generated file names from a scan's own folder, with no symlinks and a size limit. `write_files` refuses any path outside its folder |
 | **Inputs are capped** | Estate files and uploads are limited to 1 MB. The access-request form has length limits, a honeypot field and a per-address rate limit counted in memory in one process |
-| **Rules decide, the model only rewords** | The optional model must return a valid shape and cannot include a `$`. If it fails, the report falls back to fixed text. Resource names are not put in its prompt |
+| **Templates write the code** | No language model writes Terraform or any value in it. Missing data is listed as a gap |
 | **No credentials** | No AWS keys are used or stored anywhere in this code |
 
 ## 🚧 Not built yet
@@ -296,9 +244,9 @@ database `DATABASE_URL` points to, so do not run it against data you care about.
 - [ ] **Reusable modules:** the dependency graph, finding repeated groups, choosing variables, and the trust checks
 - [ ] The rest of the real AWS scanner, and any test on a real or sandbox account
 - [ ] Terraform templates for RDS, EBS, VPC and more; detecting existing Terraform
-- [ ] Sign-in and organisations; multiple accounts and regions; real billing or usage data
+- [ ] Sign-in and organisations; multiple accounts and regions
 - [ ] Deployment (checks run automatically; nothing is deployed)
-- [ ] Measured accuracy (false positives, and how often imported Terraform gives a clean `plan`)
+- [ ] Measured accuracy (how often imported Terraform gives a clean `plan`)
 
 ## 📝 Notes
 

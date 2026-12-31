@@ -4,7 +4,7 @@ The job only carries a scan id. What to read (the source) and where to write com
 database row and from this code, never from the job, so a job cannot point at a path.
 
 Stages (the percent is what the browser shows):
-    load source 10 -> save resources 30 -> evaluate rules 50 -> generate terraform 70 -> build report 90 -> done 100
+    load source 10 -> save resources 40 -> generate terraform 70 -> done 100
 
 Failures never show raw error text to the user: they get one of the fixed messages below,
 and the details go to the server log only.
@@ -12,7 +12,6 @@ and the details go to the server log only.
 import json
 import logging
 import os
-from datetime import datetime, timezone
 from pathlib import Path
 
 from rq import get_current_job
@@ -21,9 +20,7 @@ from sqlalchemy.exc import OperationalError
 
 from app.database import engine
 from app.estate import EstateError, load_estate
-from app.findings import evaluate
 from app.pipeline import run_pipeline
-from app.scan_store import replace_findings
 
 logger = logging.getLogger(__name__)
 
@@ -35,20 +32,16 @@ JOB_TIMEOUT_SECONDS = 300
 STUCK_RUNNING_MINUTES = 15  # well past the job timeout
 STUCK_QUEUED_MINUTES = 60
 
-STAGE_LOAD, STAGE_SAVE, STAGE_RULES, STAGE_TERRAFORM, STAGE_REPORT, STAGE_DONE = (
+STAGE_LOAD, STAGE_SAVE, STAGE_TERRAFORM, STAGE_DONE = (
     "load_source",
     "save_resources",
-    "evaluate_rules",
     "generate_terraform",
-    "build_report",
     "done",
 )
 STAGE_PERCENT = {
     STAGE_LOAD: 10,
-    STAGE_SAVE: 30,
-    STAGE_RULES: 50,
+    STAGE_SAVE: 40,
     STAGE_TERRAFORM: 70,
-    STAGE_REPORT: 90,
     STAGE_DONE: 100,
 }
 
@@ -128,11 +121,11 @@ def _estate_file_for_upload(scan_id: int, upload_id) -> Path | None:
     return path
 
 
-def _save_resources(scan_id: int, estate: dict) -> list[dict]:
-    """Replace this scan's rows with the estate. Returns rows shaped for the rules engine."""
+def _save_resources(scan_id: int, estate: dict) -> None:
+    """Replace this scan's rows with the estate."""
     ids = {}  # position in the file -> database id
-    rows = []
     with engine.begin() as conn:
+        # Nothing writes findings any more, but rows from an older version would block the deletes below.
         conn.execute(text("DELETE FROM findings WHERE scan_id = :sid"), {"sid": scan_id})
         conn.execute(text("DELETE FROM resource_dependencies WHERE scan_id = :sid"), {"sid": scan_id})
         conn.execute(text("DELETE FROM resources WHERE scan_id = :sid"), {"sid": scan_id})
@@ -152,7 +145,6 @@ def _save_resources(scan_id: int, estate: dict) -> list[dict]:
                 },
             ).scalar_one()
             ids[r["id"]] = new_id
-            rows.append({"id": new_id, "resource_type": r["resource_type"], "config": r["config"]})
         for d in estate["dependencies"]:
             conn.execute(
                 text(
@@ -167,7 +159,6 @@ def _save_resources(scan_id: int, estate: dict) -> list[dict]:
                     "rel": d["relationship"],
                 },
             )
-    return rows
 
 
 def run_scan(scan_id: int) -> str:
@@ -197,23 +188,10 @@ def run_scan(scan_id: int) -> str:
         estate = load_estate(path, check_size)
 
         _set_progress(scan_id, STAGE_SAVE)
-        rows = _save_resources(scan_id, estate)
+        _save_resources(scan_id, estate)
 
-        _set_progress(scan_id, STAGE_RULES)
-        found = evaluate(rows)
-        with engine.begin() as conn:
-            replace_findings(conn, scan_id, found)
-
-        def on_stage(name: str) -> None:
-            _set_progress(scan_id, STAGE_TERRAFORM if name == "terraform" else STAGE_REPORT)
-
-        run_pipeline(
-            path,
-            scan_output_dir(scan_id),
-            generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-            on_stage=on_stage,
-            check_size=check_size,
-        )
+        _set_progress(scan_id, STAGE_TERRAFORM)
+        run_pipeline(path, scan_output_dir(scan_id), check_size=check_size)
 
         with engine.begin() as conn:
             done = conn.execute(

@@ -41,15 +41,6 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
-/** A visible label that a page shows on anything built from invented data. */
-export function SampleLabel({ children = "Sample data. Invented estate." }: { children?: ReactNode }) {
-  return (
-    <span className="inline-block rounded border border-amber px-2 py-0.5 font-mono text-[11px] uppercase tracking-widest text-amber">
-      {children}
-    </span>
-  );
-}
-
 export function DraftBanner({ children }: { children: ReactNode }) {
   return (
     <p role="note" className="mb-6 max-w-3xl rounded border border-amber px-4 py-3 text-sm text-amber">

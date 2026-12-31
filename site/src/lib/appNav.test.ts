@@ -3,8 +3,8 @@ import { APP_NAV, CONNECT_SOURCES, PREVIEW_NOTICE } from "./appNav";
 import { PATHS } from "./paths";
 
 describe("app sidebar", () => {
-  it("lists the six pages in order", () => {
-    expect(APP_NAV.map((i) => i.label)).toEqual(["Connect", "Scans", "Findings", "Terraform", "Policies", "Settings"]);
+  it("lists the four pages in order", () => {
+    expect(APP_NAV.map((i) => i.label)).toEqual(["Connect", "Scans", "Terraform", "Settings"]);
   });
   it("uses real, unique paths under /app that exist in PATHS", () => {
     const known = new Set<string>(Object.values(PATHS));

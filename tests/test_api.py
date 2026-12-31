@@ -15,7 +15,6 @@ def make_resource(client, scan_id, **overrides):
         "resource_id": "i-1",
         "name": "web",
         "config": {},
-        "monthly_cost_usd": 10,
     }
     body.update(overrides)
     r = client.post(f"/scans/{scan_id}/resources", json=body)
@@ -43,15 +42,6 @@ def test_invalid_account_id_is_rejected(client):
 
 def test_missing_scan_returns_404(client):
     assert client.get("/scans/999").status_code == 404
-
-
-def test_negative_cost_is_rejected(client):
-    scan = make_scan(client)
-    r = client.post(
-        f"/scans/{scan['id']}/resources",
-        json={"resource_type": "s3_bucket", "resource_id": "b", "monthly_cost_usd": -5},
-    )
-    assert r.status_code == 422
 
 
 def test_resource_filter_by_type(client):
@@ -103,15 +93,14 @@ def test_dependency_across_scans_returns_404(client):
 
 def test_scan_summary(client):
     scan = make_scan(client)
-    make_resource(client, scan["id"], resource_id="i-1", monthly_cost_usd=10)
+    make_resource(client, scan["id"], resource_id="i-1")
     make_resource(client, scan["id"], resource_type="s3_bucket",
-                  resource_id="b-1", monthly_cost_usd=5.5)
+                  resource_id="b-1")
 
     r = client.get(f"/scans/{scan['id']}/summary")
     assert r.status_code == 200
     body = r.json()
     assert body["resource_count"] == 2
-    assert body["total_monthly_cost_usd"] == 15.5
     assert body["by_type"] == {"ec2_instance": 1, "s3_bucket": 1}
 
 
@@ -155,14 +144,14 @@ def test_summary_cache_is_filled_and_invalidated(client, monkeypatch):
     monkeypatch.setattr(cache, "delete", lambda *keys: [store.pop(k, None) for k in keys])
 
     scan = make_scan(client)
-    make_resource(client, scan["id"], monthly_cost_usd=10)
+    make_resource(client, scan["id"])
     key = f"scan:{scan['id']}:summary"
 
     client.get(f"/scans/{scan['id']}/summary")
     assert key in store                      # the first call fills the cache
     assert store[key]["resource_count"] == 1
 
-    make_resource(client, scan["id"], resource_id="i-2", monthly_cost_usd=5)
+    make_resource(client, scan["id"], resource_id="i-2")
     assert key not in store                  # adding a resource clears it
     assert client.get(f"/scans/{scan['id']}/summary").json()["resource_count"] == 2
 
@@ -207,44 +196,12 @@ def test_invalid_app_name_is_rejected(client):
     )
     assert r.status_code == 422
 
-def estate(client):
+
+def test_the_old_cost_and_risk_routes_are_gone(client):
     scan = make_scan(client)
-    make_resource(client, scan["id"], resource_type="security_group", resource_id="sg-1",
-                  name="open-ssh",
-                  config={"inbound": [{"protocol": "tcp", "from_port": 22, "to_port": 22,
-                                       "cidr": "0.0.0.0/0"}]})
-    make_resource(client, scan["id"], resource_type="ebs_volume", resource_id="vol-1",
-                  name="old-disk",
-                  config={"state": "available", "volume_type": "gp2", "size_gb": 100})
-    return scan
-
-
-def test_report_json(client):
-    scan = estate(client)
-    r = client.get(f"/scans/{scan['id']}/report")
-    assert r.status_code == 200
-    body = r.json()
-    assert body["summary"]["findings"] == 3
-    assert body["summary"]["savings"]["total_usd"] == 10.0
-    assert {item["explained_by"] for item in body["findings"]} == {"fixed text"}
-
-
-def test_report_markdown(client):
-    scan = estate(client)
-    r = client.get(f"/scans/{scan['id']}/report.md")
-    assert r.status_code == 200
-    assert r.headers["content-type"].startswith("text/markdown")
-    assert "# Cloud estate report" in r.text
-    assert "$10.00" in r.text
-
-
-def test_report_for_an_empty_scan(client):
-    scan = make_scan(client)
-    body = client.get(f"/scans/{scan['id']}/report").json()
-    assert body["summary"]["findings"] == 0
-
-
-def test_report_endpoints_return_404_for_a_missing_scan(client):
-    assert client.get("/scans/999/report").status_code == 404
-    assert client.get("/scans/999/report.md").status_code == 404
-
+    for suffix in ("report", "report.md", "findings"):
+        assert client.get(f"/scans/{scan['id']}/{suffix}").status_code == 404
+        assert client.get(f"/api/v1/scans/{scan['id']}/{suffix}").status_code == 404
+    assert client.post(f"/scans/{scan['id']}/analyze").status_code == 404
+    assert client.get("/api/v1/rules").status_code == 404
+    assert client.get("/api/v1/sample-report").status_code == 404

@@ -162,18 +162,18 @@ def test_secrets_are_never_copied():
         assert secret not in output
 
 
-def test_the_rows_work_with_the_existing_report(tmp_path):
+def test_the_rows_become_terraform(tmp_path):
     risky = instance(MetadataOptions={"HttpTokens": "optional", "HttpEndpoint": "enabled"})
     rows, _ = map_instances([page(risky)], SCANNED_AT)
     assert parse_estate(estate(rows))["resources"][0]["app"] == "website"
 
     path = tmp_path / "estate.json"
     path.write_text(json.dumps(estate(rows)), encoding="utf-8")
-    result = run_pipeline(path, tmp_path / "out")
+    run_pipeline(path, tmp_path / "out")
 
-    assert [f["rule_id"] for f in result.report["findings"]] == ["ec2-imdsv1"]
-    main_tf = tmp_path / "out" / "terraform" / "current" / "website" / "main.tf"
-    assert "i-0a1b2c3d4e5f00001" in main_tf.read_text(encoding="utf-8")
+    terraform = tmp_path / "out" / "terraform"
+    assert "i-0a1b2c3d4e5f00001" in (terraform / "current" / "website" / "main.tf").read_text(encoding="utf-8")
+    assert 'http_tokens = "required"' in (terraform / "proposed" / "website" / "main.tf").read_text(encoding="utf-8")
 
 
 def test_network_and_role_facts_are_kept():

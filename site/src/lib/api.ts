@@ -1,7 +1,7 @@
 // The browser's client for /api/v1. Every reply is checked before the pages use it.
 // Anything from the server that is not the expected shape becomes a safe, generic problem.
 
-import { parseReport, parseRules, parseTerraform, parseTerraformFile } from "./report";
+import { parseTerraform, parseTerraformFile } from "./terraform";
 
 export type ScanStatus ="queued" | "running" | "succeeded" | "failed" | "cancelled";
 const STATUSES: readonly ScanStatus[] = ["queued", "running", "succeeded", "failed", "cancelled"];
@@ -9,10 +9,6 @@ export const TERMINAL: readonly ScanStatus[] = ["succeeded", "failed", "cancelle
 
 export interface ScanCounts {
   resources: number;
-  findings: number;
-  high: number;
-  medium: number;
-  low: number;
 }
 export interface ApiScan {
   id: number;
@@ -74,10 +70,7 @@ export function parseProblem(body: unknown): ApiProblem | null {
 }
 
 export function parseCounts(v: unknown): ScanCounts | null {
-  if (!isObject(v)) return null;
-  const { resources, findings, high, medium, low } = v;
-  if (![resources, findings, high, medium, low].every(isInt)) return null;
-  return { resources, findings, high, medium, low } as ScanCounts;
+  return isObject(v) && isInt(v.resources) ? { resources: v.resources } : null;
 }
 
 export function parseScan(v: unknown): ApiScan | null {
@@ -184,18 +177,14 @@ export function createApi(fetchFn: FetchFn = (input, init) => fetch(input, init)
     listScans: (cursor?: string) =>
       call(fetchFn, `/scans${cursor && /^[0-9]+$/.test(cursor) ? `?cursor=${cursor}` : ""}`, undefined, parseScanPage),
     getScan: (id: number) => call(fetchFn, `/scans/${encodeURIComponent(String(id))}`, undefined, parseScan),
-    getRules: () => call(fetchFn, "/rules", undefined, parseRules),
-    getSampleReport: () => call(fetchFn, "/sample-report", undefined, parseReport),
     requestAccess: (body: AccessRequestBody) => call(fetchFn, "/access-requests", json("POST", body), parseReceived),
-    getReport: (id: number) => call(fetchFn, `/scans/${encodeURIComponent(String(id))}/report`, undefined, parseReport),
     getTerraform: (id: number) => call(fetchFn, `/scans/${encodeURIComponent(String(id))}/terraform`, undefined, parseTerraform),
     getTerraformFile: (id: number, path: string) =>
       call(fetchFn, `/scans/${encodeURIComponent(String(id))}/terraform/files?path=${encodeURIComponent(path)}`, undefined, parseTerraformFile),
   };
 }
 
-/** Download links. The browser follows them itself, so they are plain addresses. */
-export const reportDownloadUrl = (id: number): string => `${BASE}/scans/${encodeURIComponent(String(id))}/report.md`;
+/** A download link. The browser follows it itself, so it is a plain address. */
 export const terraformZipUrl = (id: number): string => `${BASE}/scans/${encodeURIComponent(String(id))}/terraform.zip`;
 
 export type Api = ReturnType<typeof createApi>;

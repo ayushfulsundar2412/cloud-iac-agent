@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router";
 import { api, type ApiProblem } from "../lib/api";
 import { APP_NAV, type AppNavItem } from "../lib/appNav";
-import { PATHS, scanPath, type ScanTab } from "../lib/paths";
+import { PATHS, scanPath } from "../lib/paths";
 import { EmptyState } from "./EmptyState";
 
 function item(key: AppNavItem["key"]): AppNavItem {
@@ -28,7 +28,7 @@ function GoToConnect() {
 
 type Latest = { status: "loading" } | { status: "error"; problem: ApiProblem } | { status: "none" } | { status: "found"; id: number };
 
-/** Looks for the newest scan that finished, so the sidebar's Findings and Terraform can open it. */
+/** Looks for the newest scan that finished, so the sidebar's Terraform can open it. */
 function useLatestFinishedScan(): Latest {
   const [state, setState] = useState<Latest>({ status: "loading" });
   useEffect(() => {
@@ -46,13 +46,13 @@ function useLatestFinishedScan(): Latest {
   return state;
 }
 
-function LatestScanPage({ navKey, heading, tab }: { navKey: "findings" | "terraform"; heading: string; tab: ScanTab }) {
-  const page = item(navKey);
+export function TerraformPage() {
+  const page = item("terraform");
   const latest = useLatestFinishedScan();
-  if (latest.status === "found") return <Navigate to={scanPath(latest.id, tab)} replace />;
+  if (latest.status === "found") return <Navigate to={scanPath(latest.id)} replace />;
   return (
     <>
-      <PageTitle>{heading}</PageTitle>
+      <PageTitle>Terraform</PageTitle>
       {latest.status === "loading" ? (
         <p className="text-sm text-app-muted" aria-busy="true">
           Looking for your latest finished scan...
@@ -62,24 +62,6 @@ function LatestScanPage({ navKey, heading, tab }: { navKey: "findings" | "terraf
       ) : (
         <EmptyState title={page.title} action={<GoToConnect />}>{page.empty}</EmptyState>
       )}
-    </>
-  );
-}
-
-export function FindingsPage() {
-  return <LatestScanPage navKey="findings" heading="Findings" tab="findings" />;
-}
-
-export function TerraformPage() {
-  return <LatestScanPage navKey="terraform" heading="Terraform" tab="terraform" />;
-}
-
-export function PoliciesPage() {
-  const page = item("policies");
-  return (
-    <>
-      <PageTitle>Policies</PageTitle>
-      <EmptyState title={page.title}>{page.empty}</EmptyState>
     </>
   );
 }

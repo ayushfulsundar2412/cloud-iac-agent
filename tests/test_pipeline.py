@@ -1,4 +1,3 @@
-import json
 from pathlib import Path
 
 import pytest
@@ -10,7 +9,7 @@ SAMPLE = Path(__file__).parent.parent / "sample" / "estate.json"
 
 @pytest.fixture(scope="module")
 def run(tmp_path_factory):
-    return run_pipeline(SAMPLE, tmp_path_factory.mktemp("demo"), generated_at="test run")
+    return run_pipeline(SAMPLE, tmp_path_factory.mktemp("demo"))
 
 
 def read(run, relative):
@@ -19,38 +18,20 @@ def read(run, relative):
 
 def test_the_pipeline_writes_every_expected_file(run):
     expected = [
-        "report.md", "report.json", "terraform/fixes.diff", "terraform/GAPS.txt",
+        "terraform/fixes.diff", "terraform/GAPS.txt",
         "terraform/current/APPLY_ORDER.md",
         "terraform/current/shared/main.tf", "terraform/current/billing/main.tf",
         "terraform/current/website/main.tf",
         "terraform/proposed/shared/main.tf", "terraform/proposed/billing/main.tf",
         "terraform/proposed/website/main.tf",
+        "terraform/proposed/APPLY_ORDER.md",
     ]
-    for name in expected:
-        assert name in run.files
+    assert sorted(run.files) == sorted(expected)
 
 
 def test_the_numbers_match_the_sample_estate(run):
-    summary = run.report["summary"]
-    assert summary["resources_checked"] == 15
-    assert summary["findings"] == 13
-    assert summary["by_severity"] == {"high": 4, "medium": 5, "low": 4}
-    assert summary["by_category"] == {"risk": 8, "cost": 5}
-    assert summary["savings"]["total_usd"] == 43.65
-    assert summary["savings"]["includes_upper_bounds"] is True
-    assert summary["savings"]["estimated"] == 5
-    assert summary["fixes"] == {
-        "proposed": 3, "blocked": 1, "needs a person": 4, "not yet supported": 5,
-    }
-
-
-def test_coverage_names_what_could_not_be_checked(run):
-    coverage = run.report["coverage"]
-    assert coverage["fully_checked"] == 10
-    # the sample does not say whether its servers are public or running
-    partly = [p["name"] for p in coverage["partly_checked"]]
-    assert partly == ["billing-api", "web-1", "web-2", "legacy-sg"]
-    assert coverage["no_rules_for_type"] == {"vpc": 1}
+    assert run.resource_count == 15
+    assert run.generated_count == 8  # 9 of a supported type, one has no AMI
 
 
 def test_terraform_gaps_are_reported(run):
@@ -89,22 +70,6 @@ def test_the_diff_covers_the_three_changed_folders_only(run):
         assert f"+++ proposed/{layer}/main.tf" in diff
     assert "APPLY_ORDER" not in diff
     assert "public_access_block" in diff
-
-
-def test_the_markdown_report_shows_fix_status_and_gaps(run):
-    text = read(run, "report.md")
-    assert "- Terraform fix: proposed." in text
-    assert "- Terraform fix: needs a person." in text
-    assert "## Terraform: what could not be generated" in text
-    assert "Terraform fixes: proposed 3, blocked 1, needs a person 4, not yet supported 5" in text
-
-
-def test_the_json_report_is_valid_json(run):
-    assert json.loads(read(run, "report.json"))["summary"]["findings"] == 13
-
-
-def test_default_explanations_are_the_written_text(run):
-    assert {f["explained_by"] for f in run.report["findings"]} == {"fixed text"}
 
 
 def test_running_again_replaces_old_terraform(tmp_path):

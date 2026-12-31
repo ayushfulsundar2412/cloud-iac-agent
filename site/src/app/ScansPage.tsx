@@ -75,7 +75,7 @@ export function ScansPage() {
               <th className="py-2 pr-4 font-normal">Scan</th>
               <th className="py-2 pr-4 font-normal">Source</th>
               <th className="py-2 pr-4 font-normal">Status</th>
-              <th className="py-2 pr-4 font-normal">Findings</th>
+              <th className="py-2 pr-4 font-normal">Resources</th>
               <th className="py-2 font-normal">Started</th>
             </tr>
           </thead>
@@ -89,7 +89,7 @@ export function ScansPage() {
                 </td>
                 <td className="pr-4 text-app-text">{sourceLabel(s)}</td>
                 <td className="pr-4 text-app-text">{statusText(s.status)}</td>
-                <td className="pr-4 text-app-text">{s.counts ? s.counts.findings : "-"}</td>
+                <td className="pr-4 text-app-text">{s.counts ? s.counts.resources : "-"}</td>
                 <td className="text-app-muted">{s.started_at ? new Date(s.started_at).toLocaleString() : "Not started"}</td>
               </tr>
             ))}

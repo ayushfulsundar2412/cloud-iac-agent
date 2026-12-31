@@ -74,20 +74,10 @@ def _scan_dict(conn, row) -> dict:
     out = dict(row)
     out["counts"] = None
     if out["status"] == "succeeded":
-        counts = conn.execute(
-            text(
-                "SELECT count(*) AS findings, "
-                "count(*) FILTER (WHERE severity = 'high') AS high, "
-                "count(*) FILTER (WHERE severity = 'medium') AS medium, "
-                "count(*) FILTER (WHERE severity = 'low') AS low "
-                "FROM findings WHERE scan_id = :id"
-            ),
-            {"id": out["id"]},
-        ).mappings().one()
         resources = conn.execute(
             text("SELECT count(*) FROM resources WHERE scan_id = :id"), {"id": out["id"]}
         ).scalar_one()
-        out["counts"] = {"resources": resources, **dict(counts)}
+        out["counts"] = {"resources": resources}
     for key in ("queued_at", "started_at", "finished_at"):
         out[key] = out[key].isoformat() if out[key] else None
     out["stage"] = out.pop("progress_stage")

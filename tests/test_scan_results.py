@@ -1,6 +1,6 @@
-"""Read routes for a finished scan: report, Terraform files, zip. Needs Postgres like every test."""
+"""Read routes for a finished scan: Terraform files, zip. Needs Postgres like every test."""
 import io
-import json
+import shutil
 import zipfile
 
 import pytest
@@ -34,25 +34,6 @@ def done_scan() -> int:
     sid = new_scan()
     assert run_scan(sid) == "succeeded"
     return sid
-
-
-def test_report_matches_the_pinned_numbers(client, done_scan):
-    r = client.get(f"/api/v1/scans/{done_scan}/report")
-    assert r.status_code == 200
-    body = r.json()
-    assert body["summary"]["resources_checked"] == 15
-    assert body["summary"]["by_severity"] == {"high": 4, "medium": 5, "low": 4}
-    assert body["summary"]["savings"]["total_usd"] == 43.65
-    assert len(body["findings"]) == 13
-    assert len(body["terraform"]["gaps"]) == 7
-
-
-def test_report_markdown_is_a_download(client, done_scan):
-    r = client.get(f"/api/v1/scans/{done_scan}/report.md")
-    assert r.status_code == 200
-    assert r.headers["content-type"].startswith("text/markdown")
-    assert f"scan-{done_scan}-report.md" in r.headers["content-disposition"]
-    assert r.text.startswith("# Cloud estate report")
 
 
 def test_terraform_lists_layers_in_apply_order_and_gaps(client, done_scan):
@@ -129,7 +110,7 @@ def test_zip_holds_only_generated_files(client, done_scan):
 @pytest.mark.parametrize("status", ["queued", "running", "failed"])
 def test_results_are_not_ready_until_a_scan_succeeds(client, status):
     sid = new_scan(status)
-    for suffix in ("report", "report.md", "terraform", "terraform.zip"):
+    for suffix in ("terraform", "terraform.zip"):
         r = client.get(f"/api/v1/scans/{sid}/{suffix}")
         assert r.status_code == 409 and r.json()["error"]["code"] == "not_ready"
     r = client.get(f"/api/v1/scans/{sid}/terraform/files", params={"path": "GAPS.txt"})
@@ -137,24 +118,24 @@ def test_results_are_not_ready_until_a_scan_succeeds(client, status):
 
 
 def test_unknown_scans_and_old_api_scans_are_404(client):
-    assert client.get("/api/v1/scans/999999/report").status_code == 404
+    assert client.get("/api/v1/scans/999999/terraform").status_code == 404
     assert client.get("/api/v1/scans/999999/terraform").json()["error"]["code"] == "not_found"
     with engine.begin() as conn:  # a scan made by the old API has no source_kind
         old = conn.execute(
             text("INSERT INTO scans (account_id, region, status) VALUES ('1', 'us-east-1', 'succeeded') RETURNING id")
         ).scalar_one()
-    assert client.get(f"/api/v1/scans/{old}/report").status_code == 404
+    assert client.get(f"/api/v1/scans/{old}/terraform").status_code == 404
 
 
 def test_a_succeeded_scan_whose_files_were_removed_says_so(client, done_scan, output_dir):
-    (output_dir / str(done_scan) / "report.json").unlink()
-    r = client.get(f"/api/v1/scans/{done_scan}/report")
-    assert r.status_code == 404 and r.json()["error"]["code"] == "files_gone"
+    shutil.rmtree(output_dir / str(done_scan) / "terraform")
+    for suffix in ("terraform", "terraform.zip"):
+        r = client.get(f"/api/v1/scans/{done_scan}/{suffix}")
+        assert r.status_code == 404 and r.json()["error"]["code"] == "files_gone"
 
 
-def test_a_large_report_can_still_be_read(client, done_scan, output_dir):
-    report = output_dir / str(done_scan) / "report.json"
-    body = json.loads(report.read_text(encoding="utf-8"))
-    body["padding"] = "x" * 3_000_000  # a big estate makes a report well over 1 MB
-    report.write_text(json.dumps(body), encoding="utf-8")
-    assert client.get(f"/api/v1/scans/{done_scan}/report").status_code == 200
+def test_a_large_file_can_still_be_read(client, done_scan, output_dir):
+    main_tf = output_dir / str(done_scan) / "terraform" / "current" / "shared" / "main.tf"
+    main_tf.write_text("# " + "x" * 3_000_000, encoding="utf-8")  # a big estate makes files well over 1 MB
+    r = client.get(f"/api/v1/scans/{done_scan}/terraform/files", params={"path": "current/shared/main.tf"})
+    assert r.status_code == 200 and len(r.json()["text"]) > 3_000_000

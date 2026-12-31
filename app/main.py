@@ -1,16 +1,12 @@
 import json
-from typing import Literal
-from app.findings import evaluate
-from datetime import datetime, timezone
-from app.reporting import build_report, llm_explainer, render_markdown
 
 from app.ordering import CycleError, LayerCycleError, affected_by, creation_order, layer_plan
-from fastapi import Depends, FastAPI, HTTPException,Response
+from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 from app.schemas import (
-    DependencyCreate, DependencyOut, ResourceCreate, ResourceOut, ScanCreate, ScanOut,AnalysisSummary,FindingOut
+    DependencyCreate, DependencyOut, ResourceCreate, ResourceOut, ScanCreate, ScanOut,
 )
 from app.database import get_conn
 
@@ -25,7 +21,6 @@ from fastapi.responses import JSONResponse
 from app.api_v1 import ApiError, error_response, router as api_v1_router
 from app.public_api import router as public_router
 from app.scan_results import router as scan_results_router
-from app.scan_store import replace_findings
 
 logging.basicConfig(
     level=logging.INFO,
@@ -53,7 +48,7 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 SCAN_COLS = "id, account_id, region, status, started_at"
 RESOURCE_COLS = (
-    "id, scan_id, resource_type, resource_id, name, app, config, monthly_cost_usd, created_at"
+    "id, scan_id, resource_type, resource_id, name, app, config, created_at"
 )
 
 
@@ -107,8 +102,8 @@ def add_resource(
     row = conn.execute(
         text(
             "INSERT INTO resources "
-            "(scan_id, resource_type, resource_id, name, app, config, monthly_cost_usd) "
-            "VALUES (:sid, :rtype, :rid, :name, :app, CAST(:config AS JSONB), :cost) "
+            "(scan_id, resource_type, resource_id, name, app, config) "
+            "VALUES (:sid, :rtype, :rid, :name, :app, CAST(:config AS JSONB)) "
             f"RETURNING {RESOURCE_COLS}"
         ),
         {
@@ -118,7 +113,6 @@ def add_resource(
             "name": resource.name,
             "app": resource.app,
             "config": json.dumps(resource.config),
-            "cost": resource.monthly_cost_usd,
         },
     ).mappings().one()
     cache.delete(f"scan:{scan_id}:summary", f"scan:{scan_id}:creation-order")
@@ -199,8 +193,7 @@ def scan_summary(scan_id: int, conn: Connection = Depends(get_conn)):
     get_scan_or_404(conn, scan_id)
     rows = conn.execute(
         text(
-            "SELECT resource_type, COUNT(*) AS n, "
-            "COALESCE(SUM(monthly_cost_usd), 0) AS cost "
+            "SELECT resource_type, COUNT(*) AS n "
             "FROM resources WHERE scan_id = :sid GROUP BY resource_type"
         ),
         {"sid": scan_id},
@@ -209,7 +202,6 @@ def scan_summary(scan_id: int, conn: Connection = Depends(get_conn)):
     result = {
         "scan_id": scan_id,
         "resource_count": sum(r["n"] for r in rows),
-        "total_monthly_cost_usd": float(sum(r["cost"] for r in rows)),
         "by_type": {r["resource_type"]: r["n"] for r in rows},
     }
     cache.set_json(key, result)
@@ -315,83 +307,3 @@ def get_layers(scan_id: int, conn: Connection = Depends(get_conn)):
     except LayerCycleError as exc:
         logger.warning("layer cycle in scan %s: %s", scan_id, exc.apps)
         raise HTTPException(status_code=409, detail=str(exc))
-
-@app.post("/scans/{scan_id}/analyze", response_model=AnalysisSummary)
-def analyze_scan(scan_id: int, conn: Connection = Depends(get_conn)):
-    get_scan_or_404(conn, scan_id)
-    rows = conn.execute(
-        text("SELECT id, resource_type, config FROM resources WHERE scan_id = :sid ORDER BY id"),
-        {"sid": scan_id},
-    ).mappings().all()
-    found = evaluate([dict(r) for r in rows])
-
-    # replace the previous analysis, in the same transaction
-    replace_findings(conn, scan_id, found)
-    logger.info("scan %s analysed: %s findings", scan_id, len(found))
-    return {
-        "scan_id": scan_id,
-        "resources_checked": len(rows),
-        "findings": len(found),
-        "by_severity": {s: sum(1 for f in found if f.severity == s) for s in ("high", "medium", "low")},
-        "by_category": {c: sum(1 for f in found if f.category == c) for c in ("risk", "cost")},
-    }
-
-
-@app.get("/scans/{scan_id}/findings", response_model=list[FindingOut])
-def list_findings(
-    scan_id: int,
-    severity: Literal["high", "medium", "low"] | None = None,
-    category: Literal["risk", "cost"] | None = None,
-    conn: Connection = Depends(get_conn),
-):
-    get_scan_or_404(conn, scan_id)
-    query = (
-        "SELECT f.id, f.scan_id, f.resource_id, r.name AS resource_name, r.resource_type, "
-        "f.rule_id, f.severity, f.category, f.title, f.detail, f.created_at "
-        "FROM findings f JOIN resources r ON r.id = f.resource_id WHERE f.scan_id = :sid"
-    )
-    params: dict = {"sid": scan_id}
-    if severity:
-        query += " AND f.severity = :sev"
-        params["sev"] = severity
-    if category:
-        query += " AND f.category = :cat"
-        params["cat"] = category
-    query += (
-        " ORDER BY CASE f.severity WHEN 'high' THEN 0 WHEN 'medium' THEN 1 ELSE 2 END, "
-        "f.rule_id, f.resource_id"
-    )
-    rows = conn.execute(text(query), params).mappings().all()
-    return [dict(r) for r in rows]
-
-def _report_inputs(conn: Connection, scan_id: int):
-    scan = get_scan_or_404(conn, scan_id)
-    rows = conn.execute(
-        text(
-            "SELECT id, resource_type, resource_id, name, app, config "
-            "FROM resources WHERE scan_id = :sid ORDER BY id"
-        ),
-        {"sid": scan_id},
-    ).mappings().all()
-    return scan, [dict(r) for r in rows]
-
-
-def _stamp() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-
-
-@app.get("/scans/{scan_id}/report")
-def scan_report(scan_id: int, explain: bool = False, conn: Connection = Depends(get_conn)):
-    scan, resources = _report_inputs(conn, scan_id)
-    return build_report(
-        scan, resources, explainer=llm_explainer if explain else None, generated_at=_stamp()
-    )
-
-
-@app.get("/scans/{scan_id}/report.md")
-def scan_report_markdown(scan_id: int, explain: bool = False, conn: Connection = Depends(get_conn)):
-    scan, resources = _report_inputs(conn, scan_id)
-    report = build_report(
-        scan, resources, explainer=llm_explainer if explain else None, generated_at=_stamp()
-    )
-    return Response(content=render_markdown(report), media_type="text/markdown; charset=utf-8")

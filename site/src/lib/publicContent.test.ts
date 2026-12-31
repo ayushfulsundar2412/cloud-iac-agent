@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { EMPTY_ACCESS, LIMITS, toRequestBody, validateAccess } from "./accessForm";
 import { createApi } from "./api";
 import { DRAFT_NOTICE, FAQ, HERO, HOW_STEPS, PRIVACY, PROOF_POINTS, SECURITY, TERMS } from "./publicContent";
-import { parseRules } from "./report";
 
 const allText = [
   ...Object.values(HERO),
@@ -17,7 +16,7 @@ const allText = [
 ];
 
 describe("public copy honesty", () => {
-  it("has no dollar figures or percentages of its own (numbers come from the sample report)", () => {
+  it("has no dollar figures or percentages", () => {
     for (const t of allText) {
       expect(t).not.toMatch(/\$\s?\d|\d\s?%/);
     }
@@ -37,11 +36,12 @@ describe("public copy honesty", () => {
     expect(SECURITY.never.join(" ")).toMatch(/access keys/i);
     expect(FAQ.find((f) => /access keys/i.test(f.q))?.a).toMatch(/^No, and there is no field/);
   });
-  it("labels every dollar claim as an estimate", () => {
-    const dollars = FAQ.find((f) => /dollar/i.test(f.q))?.a ?? "";
-    expect(dollars).toMatch(/estimates/);
-    expect(dollars).toMatch(/us-east-1/);
-    expect(dollars).toMatch(/up to/);
+  it("says plainly that modules are not built", () => {
+    expect(FAQ.find((f) => /modules/i.test(f.q))?.a).toMatch(/^Not yet\./);
+    expect(PROOF_POINTS.find((p) => /modules/i.test(p.title))?.body).toContain("not built yet");
+  });
+  it("no longer promises a cost or risk report", () => {
+    for (const t of allText) expect(t.toLowerCase()).not.toMatch(/savings|wasted|findings|\brisk|\breport\b/);
   });
   it("marks the legal pages as drafts for a lawyer", () => {
     expect(DRAFT_NOTICE).toMatch(/not legal advice/i);
@@ -91,13 +91,6 @@ describe("request access form checks", () => {
 
 describe("api client for public routes", () => {
   const reply = (body: unknown, status = 200) => async () => new Response(JSON.stringify(body), { status });
-  const rule = { rule_id: "r", severity: "high", category: "risk", applies_to: ["rds_instance"], title: "T", why: "W", fix: "F" };
-  it("checks the rule list", () => {
-    expect(parseRules({ items: [rule] })).toHaveLength(1);
-    expect(parseRules({ items: [{ ...rule, severity: "urgent" }] })).toBeNull();
-    expect(parseRules({ items: [{ ...rule, applies_to: "rds" }] })).toBeNull();
-    expect(parseRules({})).toBeNull();
-  });
   it("sends the request as JSON and understands the reply", async () => {
     let init: RequestInit | undefined;
     const api = createApi(async (_url, i) => {
