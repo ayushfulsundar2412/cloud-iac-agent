@@ -9,7 +9,7 @@ from tests.conftest import alembic_config
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("db")]
 
-HEAD = "0005"
+HEAD = "0006"
 NEW_COLUMNS = {"progress_stage", "progress_pct", "queued_at", "finished_at", "error_message"}
 
 
@@ -173,3 +173,47 @@ def test_downgrade_to_0004_drops_access_requests_and_upgrade_brings_it_back():
     with engine.connect() as conn:
         assert conn.execute(text("SELECT to_regclass('access_requests')")).scalar() is not None
     assert current_version() == HEAD
+
+
+def findings_and_cost_exist() -> tuple[bool, bool]:
+    with engine.connect() as conn:
+        table = conn.execute(text("SELECT to_regclass('findings')")).scalar() is not None
+        column = conn.execute(
+            text(
+                "SELECT count(*) FROM information_schema.columns "
+                "WHERE table_name = 'resources' AND column_name = 'monthly_cost_usd'"
+            )
+        ).scalar()
+    return table, bool(column)
+
+
+def test_0006_removes_findings_and_cost_but_keeps_scans_and_resources():
+    cfg = alembic_config()
+    assert findings_and_cost_exist() == (False, False)
+    command.downgrade(cfg, "0005")
+    try:
+        assert findings_and_cost_exist() == (True, True)
+        with engine.begin() as conn:  # an old scan that still has a finding
+            scan = conn.execute(
+                text("INSERT INTO scans (account_id, region) VALUES ('1', 'us-east-1') RETURNING id")
+            ).scalar_one()
+            resource = conn.execute(
+                text(
+                    "INSERT INTO resources (scan_id, resource_type, resource_id, monthly_cost_usd) "
+                    "VALUES (:s, 's3_bucket', 'b', 5) RETURNING id"
+                ),
+                {"s": scan},
+            ).scalar_one()
+            conn.execute(
+                text(
+                    "INSERT INTO findings (scan_id, resource_id, rule_id, severity, category, title) "
+                    "VALUES (:s, :r, 'x', 'high', 'risk', 't')"
+                ),
+                {"s": scan, "r": resource},
+            )
+    finally:
+        command.upgrade(cfg, "head")
+    assert findings_and_cost_exist() == (False, False)
+    with engine.connect() as conn:
+        assert conn.execute(text("SELECT count(*) FROM scans")).scalar() == 1
+        assert conn.execute(text("SELECT resource_id FROM resources")).scalar_one() == "b"

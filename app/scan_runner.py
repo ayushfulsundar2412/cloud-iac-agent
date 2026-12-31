@@ -125,8 +125,6 @@ def _save_resources(scan_id: int, estate: dict) -> None:
     """Replace this scan's rows with the estate."""
     ids = {}  # position in the file -> database id
     with engine.begin() as conn:
-        # Nothing writes findings any more, but rows from an older version would block the deletes below.
-        conn.execute(text("DELETE FROM findings WHERE scan_id = :sid"), {"sid": scan_id})
         conn.execute(text("DELETE FROM resource_dependencies WHERE scan_id = :sid"), {"sid": scan_id})
         conn.execute(text("DELETE FROM resources WHERE scan_id = :sid"), {"sid": scan_id})
         for r in estate["resources"]:
