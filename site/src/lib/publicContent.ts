@@ -3,30 +3,29 @@
 
 export const HERO = {
   title: "Your AWS was built by hand.",
-  promise: "See the risk and wasted spend, then adopt it into Terraform.",
+  promise: "Turn it into Terraform you can read, review and adopt.",
   assurance: "Read-only. A person approves everything. We never change your account.",
   audience: "For teams whose AWS setup was clicked together in the console, with no Infrastructure as Code.",
 };
 
 export const PROOF_POINTS = [
   {
-    title: "The report comes first",
-    body: "Every finding has a written reason, the evidence, a fix, and where possible a monthly estimate with its method, source and date.",
+    title: "Your setup, as code",
+    body: "You get Terraform that describes your setup as it is, with import blocks so Terraform adopts what already exists.",
   },
   {
-    title: "Terraform is the fix path",
-    body: "You get Terraform that describes your setup as it is, plus a second copy with safe fixes, shown as a diff you can review.",
+    title: "Nothing is invented",
+    body: "Fixed templates write the code from your data. When a required value is missing, the resource is listed as a gap instead of guessed.",
   },
   {
-    title: "Rules decide, not guesses",
-    body: "Findings come from fixed, published rules. A missing setting is listed as not checked. It is never turned into a finding.",
+    title: "Reusable modules are next",
+    body: "The goal is to find the parts of a setup that repeat and turn them into modules a team can reuse. This is not built yet.",
   },
 ] as const;
 
 export const HOW_STEPS = [
   { title: "Choose a source", now: true, body: "Today: the invented sample estate, or a JSON estate file you upload, checked as soon as you choose it. Later: a read-only AWS role in your own account." },
   { title: "Run a scan", now: true, body: "The scan runs in the background and shows its progress stage by stage." },
-  { title: "Read the report", now: true, body: "Findings by severity, estimated monthly savings, and a list of what could not be checked." },
   { title: "Review the Terraform", now: true, body: "Current and proposed code for each layer, the diff between them, the apply order, and the gaps where data was missing." },
   { title: "A person approves", now: true, body: "You read the code, run plan yourself, and decide. The tool never runs plan or apply and never changes your account." },
 ] as const;
@@ -38,23 +37,19 @@ export const FAQ: readonly { q: string; a: string }[] = [
   },
   {
     q: "Will it change my AWS account?",
-    a: "No. It reads, reports and writes files. It never runs plan or apply, and nothing it produces is applied for you.",
+    a: "No. It reads and writes files. It never runs plan or apply, and nothing it produces is applied for you.",
   },
   {
     q: "Do you need my AWS access keys?",
     a: "No, and there is no field for them anywhere. When the scanner exists it will use a read-only role that you create in your own account, with a unique External ID, so there are no keys to hand over.",
   },
   {
-    q: "Are the dollar figures real?",
-    a: "They are estimates, not bills. Each one shows how it was worked out, its price source and the date. Prices exist for us-east-1 only, so other regions are marked not estimated. Snapshot figures are upper bounds, shown as up to. A resource's several cost findings count only the largest, so savings are never added twice.",
+    q: "Does AI write the Terraform?",
+    a: "No. Fixed templates write it from the values in your data. No language model is involved today.",
   },
   {
-    q: "Does AI decide what is wrong?",
-    a: "No. Findings come from fixed rules written in code. An optional language model can reword a written explanation. It is off by default, it never sees your resource names, and the report works fully without it.",
-  },
-  {
-    q: "What if a setting is missing from my data?",
-    a: "Unknown is not bad. A rule only fires on an explicit bad value. Anything missing is listed under Could not check.",
+    q: "Does it write reusable modules?",
+    a: "Not yet. Today each resource gets its own block, in one folder per layer. Finding the parts that repeat and turning them into reusable modules is what we are working on now. It is not built yet.",
   },
   {
     q: "What Terraform does it write?",
@@ -62,7 +57,7 @@ export const FAQ: readonly { q: string; a: string }[] = [
   },
   {
     q: "Can I try it?",
-    a: "You can see a sample report on this site now. Access to the app is by request while it is in development.",
+    a: "Access to the app is by request while it is in development.",
   },
 ] as const;
 
@@ -80,7 +75,7 @@ export const SECURITY = {
   ],
   storedToday: [
     "An estate file you upload is checked, then kept so a scan can use it. If no scan uses it, it is deleted once it is more than a day old, and that cleanup runs when the next scan starts.",
-    "A scan's resources, findings, report and generated Terraform stay on the server that runs the app. There is no delete button yet, and no sign-in yet.",
+    "A scan's resources and generated Terraform stay on the server that runs the app. There is no delete button yet, and no sign-in yet.",
     "What you type in the Request access form: name, work email, company, role and message.",
   ],
 };
@@ -97,8 +92,7 @@ export const PRIVACY = [
 
 export const TERMS = [
   { h: "What this is", p: "A development preview. It runs on invented sample data and on files you upload. It does not yet scan a real cloud account." },
-  { h: "Estimates", p: "Dollar figures are estimates, not bills or quotes, and may be wrong. Check them against your own billing before acting." },
   { h: "Generated Terraform", p: "Generated code is a starting point. Read it and run plan yourself before applying anything. You are responsible for what you apply." },
-  { h: "No warranty", p: "The preview is provided as it is. It can miss problems and can flag things that are fine." },
+  { h: "No warranty", p: "The preview is provided as it is. Generated code can be incomplete or wrong." },
   { h: "Still to be written", p: "Ownership of results, acceptable use, liability and governing law will be added with legal review before any launch." },
 ];

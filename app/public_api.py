@@ -1,18 +1,8 @@
-"""Public routes under /api/v1 that need no scan: the rule catalogue, the sample report, request access.
-
-Nothing here reads a cloud account. The sample report is the real pipeline run on the invented
-sample estate; the rule catalogue is read from the same code that evaluates scans, so the website
-cannot drift from what the rules really do.
-"""
-import json
-import logging
+"""Public routes under /api/v1 that need no scan: request access. Nothing here reads a cloud account."""
 import re
-import tempfile
 import threading
 import time
 from collections import defaultdict, deque
-from datetime import datetime, timezone
-from pathlib import Path
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -20,68 +10,8 @@ from sqlalchemy import text
 
 from app.api_v1 import ApiError
 from app.database import engine
-from app.findings import engine as rules_engine
-from app.findings import rules as _rules  # noqa: F401  (importing registers the rules)
-from app.pipeline import run_pipeline
-from app.reporting.knowledge import KNOWLEDGE
-from app.scan_runner import SAMPLE_ESTATE
 
-logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1")
-
-
-# ---------- rule catalogue ----------
-
-@router.get("/rules")
-def list_rules():
-    """Every rule, with the written reason and fix. Sorted high first, then by id."""
-    out = []
-    for rule_id, meta in rules_engine.RULES.items():
-        words = KNOWLEDGE.get(rule_id, {})
-        out.append(
-            {
-                "rule_id": rule_id,
-                "severity": meta["severity"],
-                "category": meta["category"],
-                "applies_to": list(meta["applies_to"]),
-                "title": meta["title"],
-                "why": words.get("why", ""),
-                "fix": words.get("fix", ""),
-            }
-        )
-    out.sort(key=lambda r: (rules_engine.SEVERITY_RANK[r["severity"]], r["rule_id"]))
-    return {"items": out}
-
-
-# ---------- sample report ----------
-
-_sample_lock = threading.Lock()
-_sample_cache: dict | None = None
-
-
-def build_sample_report() -> dict:
-    """Run the real pipeline on the invented sample estate, once per process, and keep the report."""
-    global _sample_cache
-    with _sample_lock:
-        if _sample_cache is None:
-            with tempfile.TemporaryDirectory() as folder:
-                run_pipeline(
-                    SAMPLE_ESTATE,
-                    Path(folder),
-                    generated_at=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-                )
-                _sample_cache = json.loads((Path(folder) / "report.json").read_text(encoding="utf-8"))
-        return _sample_cache
-
-
-@router.get("/sample-report")
-def sample_report():
-    """Same shape as a scan's report. Always invented data; the page that shows it must say so."""
-    try:
-        return build_sample_report()
-    except Exception:
-        logger.exception("could not build the sample report")
-        raise ApiError(503, "sample_unavailable", "The sample report is not available right now.")
 
 
 # ---------- request access ----------

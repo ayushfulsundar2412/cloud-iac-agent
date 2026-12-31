@@ -1,5 +1,22 @@
-from app.findings.rules import is_world_admin_rule
 from app.generation.hcl import hcl_str
+
+WORLD = {"0.0.0.0/0", "::/0"}  # the whole internet, IPv4 and IPv6
+ADMIN_PORTS = (22, 3389)  # SSH and remote desktop
+
+
+def is_world_admin_rule(perm) -> bool:
+    """True for an inbound rule that opens SSH or remote desktop to the whole internet.
+    Ports that cannot be read are not guessed at: the answer is False."""
+    if not isinstance(perm, dict) or str(perm.get("cidr")) not in WORLD:
+        return False
+    if str(perm.get("protocol", "tcp")) != "tcp":
+        return False
+    try:
+        low = int(perm.get("from_port", perm.get("port")))
+        high = int(perm.get("to_port", perm.get("port")))
+    except (TypeError, ValueError):
+        return False
+    return any(low <= port <= high for port in ADMIN_PORTS)
 
 
 def _import_block(tf_type: str, local: str, import_id: str) -> str:
@@ -119,7 +136,7 @@ def _ec2_instance(r: dict, local: str, refs: dict, fix: bool = False):
         lines.append(f"  iam_instance_profile = {hcl_str(cfg['iam_instance_profile'])}")
     if cfg.get("source_dest_check") is False:  # left out, Terraform would switch it back on
         lines.append("  source_dest_check = false")
-    # the same condition as the ec2-imdsv1 rule, so there is never a fix without a finding
+    # only when the older metadata service is known to be allowed; unknown is left alone
     imds_off = cfg.get("metadata_http_endpoint") == "disabled"
     if fix and not imds_off and cfg.get("metadata_http_tokens") == "optional":
         lines += [

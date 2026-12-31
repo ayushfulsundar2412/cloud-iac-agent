@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -25,7 +25,6 @@ class ResourceCreate(BaseModel):
     name: str | None = None
     app: str = Field(default="shared", min_length=1, max_length=50, pattern=r"^[a-z0-9-]+$")
     config: dict[str, Any] = Field(default_factory=dict)
-    monthly_cost_usd: float | None = Field(default=None, ge=0) #Money can be float for now but for real cost estimates we would use decimal
 
 
 class ResourceOut(ResourceCreate):
@@ -42,24 +41,3 @@ class DependencyCreate(BaseModel):
 class DependencyOut(DependencyCreate):
     id: int
     scan_id: int
-
-class FindingOut(BaseModel):
-    id: int
-    scan_id: int
-    resource_id: int
-    resource_name: str | None
-    resource_type: str
-    rule_id: str
-    severity: Literal["high", "medium", "low"]
-    category: Literal["risk", "cost"]
-    title: str
-    detail: dict[str, Any]
-    created_at: datetime
-
-
-class AnalysisSummary(BaseModel):
-    scan_id: int
-    resources_checked: int
-    findings: int
-    by_severity: dict[str, int]
-    by_category: dict[str, int]

@@ -1,18 +1,17 @@
-"""Read-only routes for what a finished scan produced: report, Terraform files, zip.
+"""Read-only routes for what a finished scan produced: Terraform files, and a zip of them.
 
 The files were written by the worker into this scan's own folder (see scan_runner.scan_output_dir).
 The folder comes from the integer scan id. A file path from the browser is never joined to the
 folder until it matches a strict pattern and resolves inside the folder (no symlinks, size capped).
 """
 import io
-import json
 import logging
 import re
 import zipfile
 from pathlib import Path
 
 from fastapi import APIRouter, Query
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import Response
 from sqlalchemy import text
 
 from app.api_v1 import ApiError
@@ -22,7 +21,7 @@ from app.scan_runner import scan_output_dir
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1")
 
-# Only files our own worker wrote are read. A report is several times larger than the estate behind it.
+# Only files our own worker wrote are read. They can be several times larger than the estate behind them.
 MAX_FILE_READ_BYTES = 50_000_000
 LAYER = r"[a-z0-9-]{1,63}"
 # The only files a browser may ask for, relative to <scan folder>/terraform.
@@ -78,28 +77,6 @@ def _terraform_files(terraform: Path) -> list[str]:
         if (terraform / extra).is_file():
             found.append(extra)
     return found
-
-
-@router.get("/scans/{scan_id}/report")
-def get_report(scan_id: int):
-    root = _require_succeeded(scan_id)
-    raw = _read_text(root / "report.json", root)
-    try:
-        return JSONResponse(json.loads(raw))
-    except json.JSONDecodeError:
-        logger.exception("scan %s: report.json is not valid JSON", scan_id)
-        raise ApiError(404, "files_gone", FILES_GONE)
-
-
-@router.get("/scans/{scan_id}/report.md")
-def get_report_markdown(scan_id: int):
-    root = _require_succeeded(scan_id)
-    body = _read_text(root / "report.md", root)
-    return Response(
-        body,
-        media_type="text/markdown; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="scan-{int(scan_id)}-report.md"'},
-    )
 
 
 @router.get("/scans/{scan_id}/terraform")

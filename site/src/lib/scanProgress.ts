@@ -1,13 +1,11 @@
 // Live progress for one scan: Server-Sent Events first, polling every 2 seconds if they fail.
 import { TERMINAL, type ApiProblem, type ApiResult, type ApiScan, type ScanStatus } from "./api";
 
-export const STAGES = ["load_source", "save_resources", "evaluate_rules", "generate_terraform", "build_report"] as const;
+export const STAGES = ["load_source", "save_resources", "generate_terraform"] as const;
 const LABELS: Record<string, string> = {
   load_source: "Loading the source",
   save_resources: "Saving resources",
-  evaluate_rules: "Checking the rules",
   generate_terraform: "Writing Terraform",
-  build_report: "Building the report",
   done: "Done",
 };
 

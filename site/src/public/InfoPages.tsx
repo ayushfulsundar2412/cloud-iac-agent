@@ -23,13 +23,13 @@ export function HowItWorks() {
         ))}
       </ol>
       <p className="mt-6 max-w-3xl text-sm text-paper/90">
-        Not built yet: scanning a real AWS account. Everything above runs on the sample estate or a file you upload.
+        Not built yet: scanning a real AWS account, and reusable modules. Everything above runs on the sample estate or a file you upload.
       </p>
       <div className="mt-8 flex gap-3">
-        <ButtonLink to={PATHS.sample} primary>
-          See a sample report
+        <ButtonLink to={PATHS.requestAccess} primary>
+          Request access
         </ButtonLink>
-        <ButtonLink to={PATHS.checks}>What we check</ButtonLink>
+        <ButtonLink to={PATHS.security}>Security</ButtonLink>
       </div>
     </>
   );

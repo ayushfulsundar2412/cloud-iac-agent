@@ -5,9 +5,7 @@ import { BRAND, SECONDARY } from "./ui";
 
 export const PUBLIC_NAV = [
   { label: "How it works", path: PATHS.howItWorks },
-  { label: "Checks", path: PATHS.checks },
   { label: "Security", path: PATHS.security },
-  { label: "Sample", path: PATHS.sample },
   { label: "FAQ", path: PATHS.faq },
 ] as const;
 

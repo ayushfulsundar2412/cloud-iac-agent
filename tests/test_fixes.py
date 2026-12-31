@@ -1,10 +1,7 @@
 import pytest
 
-from app.findings import RULES
-from app.findings.rules import is_world_admin_rule
 from app.generation import generate_layers, generate_terraform, unified_diff
-from app.generation.templates import needs_admin_cidr
-from app.reporting.fixes import RULE_FIX, fix_status
+from app.generation.templates import is_world_admin_rule, needs_admin_cidr
 
 
 def rule(low, high=None, cidr="0.0.0.0/0", protocol="tcp"):
@@ -140,19 +137,6 @@ def test_generation_reports_which_resources_were_written():
     result = generate_layers("us-east-1", [group(1), nameless], [])
     assert result.generated_ids == {1}
 
-
-def test_every_rule_has_a_fix_decision():
-    assert set(RULE_FIX) == set(RULES)
-    for kind, note in RULE_FIX.values():
-        assert kind in ("auto", "person", "later")
-        assert note
-
-
-def test_fix_status_values():
-    assert fix_status("ec2-imdsv1", 5, {5})["status"] == "proposed"
-    assert fix_status("ec2-imdsv1", 5, set())["status"] == "blocked"
-    assert fix_status("sg-db-ports-open", 5, {5})["status"] == "needs a person"
-    assert fix_status("rds-public", 5, {5})["status"] == "not yet supported"
 
 def test_no_metadata_fix_when_the_metadata_service_is_off():
     resource = server("optional")

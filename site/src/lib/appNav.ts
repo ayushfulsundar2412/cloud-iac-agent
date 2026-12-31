@@ -3,7 +3,7 @@
 import { PATHS } from "./paths";
 
 export type AppNavItem = {
-  key: "connect" | "scans" | "findings" | "terraform" | "policies" | "settings";
+  key: "connect" | "scans" | "terraform" | "settings";
   label: string;
   path: string;
   title: string;
@@ -27,25 +27,11 @@ export const APP_NAV: readonly AppNavItem[] = [
     empty: "A scan appears here once you run one from Connect.",
   },
   {
-    key: "findings",
-    label: "Findings",
-    path: PATHS.appFindings,
-    title: "No finished scan yet",
-    empty: "Findings for your latest finished scan open here. Run a scan from Connect first.",
-  },
-  {
     key: "terraform",
     label: "Terraform",
     path: PATHS.appTerraform,
     title: "No finished scan yet",
     empty: "Terraform for your latest finished scan opens here. It is view and download only; we never apply it.",
-  },
-  {
-    key: "policies",
-    label: "Policies",
-    path: PATHS.appPolicies,
-    title: "Policies are not available yet",
-    empty: "The rule catalogue will be listed here, read-only at first.",
   },
   {
     key: "settings",

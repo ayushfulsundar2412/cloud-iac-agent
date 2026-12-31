@@ -1,11 +1,9 @@
-"""Public routes: rule catalogue, sample report, request access. Needs Postgres like every test."""
+"""Public routes: request access. Needs Postgres."""
 import pytest
 from sqlalchemy import text
 
 from app import public_api
 from app.database import engine
-from app.findings.engine import RULES
-from app.reporting.knowledge import KNOWLEDGE
 
 pytestmark = [pytest.mark.database, pytest.mark.usefixtures("db")]
 
@@ -23,49 +21,6 @@ GOOD = {"name": "Ada Lovelace", "email": "ada@example.com", "company": "Analytic
 def stored() -> list:
     with engine.connect() as conn:
         return list(conn.execute(text("SELECT name, email, company, role, message FROM access_requests")).mappings())
-
-
-# ---------- rules ----------
-
-def test_rules_lists_every_registered_rule_with_words(client):
-    items = client.get("/api/v1/rules").json()["items"]
-    assert {i["rule_id"] for i in items} == set(RULES) and len(items) == 14
-    for i in items:
-        assert i["why"] and i["fix"] and i["title"] and i["applies_to"]
-        assert i["why"] == KNOWLEDGE[i["rule_id"]]["why"]
-    assert [i["severity"] for i in items] == sorted((i["severity"] for i in items), key=["high", "medium", "low"].index)
-
-
-# ---------- sample report ----------
-
-def test_sample_report_is_the_pinned_demo_and_needs_no_scan(client):
-    r = client.get("/api/v1/sample-report")
-    assert r.status_code == 200
-    body = r.json()
-    assert body["summary"]["resources_checked"] == 15 and body["summary"]["findings"] == 13
-    assert body["summary"]["by_severity"] == {"high": 4, "medium": 5, "low": 4}
-    assert body["summary"]["savings"]["total_usd"] == 43.65
-    assert len(body["terraform"]["gaps"]) == 7
-    with engine.connect() as conn:  # nothing was written to the scan tables
-        assert conn.execute(text("SELECT count(*) FROM scans")).scalar_one() == 0
-
-
-def test_sample_report_is_built_once(client, monkeypatch):
-    public_api.build_sample_report()  # make sure it is cached
-    monkeypatch.setattr(public_api, "run_pipeline", lambda *a, **k: pytest.fail("pipeline ran again"))
-    assert client.get("/api/v1/sample-report").status_code == 200
-
-
-def test_a_failing_sample_gives_a_safe_503(client, monkeypatch):
-    monkeypatch.setattr(public_api, "_sample_cache", None)
-
-    def boom(*a, **k):
-        raise RuntimeError("secret internal detail")
-
-    monkeypatch.setattr(public_api, "run_pipeline", boom)
-    r = client.get("/api/v1/sample-report")
-    assert r.status_code == 503 and r.json()["error"]["code"] == "sample_unavailable"
-    assert "secret" not in r.text
 
 
 # ---------- request access ----------

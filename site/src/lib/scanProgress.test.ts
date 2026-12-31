@@ -20,7 +20,7 @@ const done: ApiScan = {
   status: "succeeded",
   stage: "done",
   progress_pct: 100,
-  counts: { resources: 15, findings: 13, high: 4, medium: 5, low: 4 },
+  counts: { resources: 15 },
 };
 
 class FakeSource implements EventSourceLike {
@@ -67,7 +67,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 describe("text helpers", () => {
   it("numbers the stages and never shows an unknown stage string", () => {
-    expect(stageText("save_resources")).toBe("Stage 2 of 5: Saving resources");
+    expect(stageText("save_resources")).toBe("Stage 2 of 3: Saving resources");
     expect(stageText("done")).toBe("Done");
     expect(stageText("<script>")).toBeNull();
     expect(stageText(null)).toBeNull();
@@ -96,7 +96,7 @@ describe("watchScan", () => {
     h.source.emit("progress", JSON.stringify({ status: "succeeded", stage: "done", progress_pct: 100, error_message: null }));
     await tick();
     expect(h.source.closed).toBe(true);
-    expect(h.seen.at(-1)?.counts?.findings).toBe(13);
+    expect(h.seen.at(-1)?.counts?.resources).toBe(15);
     expect(h.fetches()).toBe(2);
   });
 

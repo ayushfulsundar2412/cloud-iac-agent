@@ -12,7 +12,7 @@ const scan = {
   started_at: "2026-12-25T10:00:01+00:00",
   finished_at: "2026-12-25T10:00:02+00:00",
   error_message: null,
-  counts: { resources: 15, findings: 13, high: 4, medium: 5, low: 4 },
+  counts: { resources: 15 },
 };
 
 function reply(status: number, body: unknown, raw = false): Response {
@@ -30,7 +30,7 @@ function fakeFetch(res: Response | Error) {
 
 describe("parsers", () => {
   it("accepts a good scan and a queued scan with empty times", () => {
-    expect(parseScan(scan)?.counts?.findings).toBe(13);
+    expect(parseScan(scan)?.counts?.resources).toBe(15);
     const queued = parseScan({ ...scan, status: "queued", stage: null, progress_pct: null, started_at: null, finished_at: null, counts: null });
     expect(queued?.status).toBe("queued");
   });
@@ -39,7 +39,7 @@ describe("parsers", () => {
     ["bad id", { ...scan, id: 0 }],
     ["string id", { ...scan, id: "7" }],
     ["unknown source", { ...scan, source_kind: "aws" }],
-    ["counts with a string", { ...scan, counts: { ...scan.counts, high: "4" } }],
+    ["counts with a string", { ...scan, counts: { resources: "15" } }],
     ["missing region", { ...scan, region: undefined }],
     ["null", null],
     ["array", []],
@@ -61,7 +61,7 @@ describe("parsers", () => {
     const p = parseProblem({ error: { code: "invalid_estate", message: "m", fields: { "scan.region": "bad", x: 5 } } });
     expect(p).toEqual({ code: "invalid_estate", message: "m", fields: { "scan.region": "bad" } });
     expect(parseProblem({ detail: "x" })).toBeNull();
-    expect(parseCounts({ resources: 1 })).toBeNull();
+    expect(parseCounts({ findings: 1 })).toBeNull();
   });
 });
 
