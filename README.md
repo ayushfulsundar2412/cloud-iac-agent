@@ -217,7 +217,7 @@ app/
   ordering.py         creation order, layers, loop detection
   database.py, cache.py, schemas.py
   scanning/           EC2 collector and mapper (not connected yet)
-migrations/           Alembic migrations 0001 to 0005
+migrations/           Alembic migrations 0001 to 0006
 sample/estate.json    the invented estate (15 resources, 3 layers)
 scripts/              run_demo.py (the main one) and a few small demos
 site/                 React web app (public website and /app)
@@ -225,7 +225,7 @@ tests/                pytest suite
 ```
 
 **Database tables** (created by Alembic): `scans`, `resources`, `resource_dependencies`,
-`estate_uploads`, `access_requests`, and `findings` (no longer used).
+`estate_uploads`, `access_requests`.
 
 </details>
 

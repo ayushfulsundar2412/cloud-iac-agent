@@ -58,7 +58,7 @@ def db(database_schema):
     with engine.begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE findings, resource_dependencies, resources, scans, estate_uploads, access_requests "
+                "TRUNCATE resource_dependencies, resources, scans, estate_uploads, access_requests "
                 "RESTART IDENTITY CASCADE"
             )
         )
